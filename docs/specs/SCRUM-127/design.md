@@ -59,8 +59,8 @@ Everything is validated before anything is written, in one transaction (CA-05).
   the person (`employeeId`, and `index` in `members`) and the field, so the frontend marks the row.
   `defaults` problems use `field` = `defaults.<name>` and no `employeeId`.
 - **Changed by someone else** (the `version` sent is not the current one) → `409 CONCURRENT_MODIFICATION`
-  with `members`: each person changed meanwhile, with `currentVersion`, `updatedBy` and `updatedAt`, as in
-  "Editar recurso".
+  with `members`: each person changed meanwhile (`employeeId`, `index`, `currentVersion`, `updatedBy`,
+  `updatedAt`), as in "Editar recurso". Checked after the row errors.
 - **Project** missing → `404 NOT_FOUND`; inactive («No especificado») → `400` with `field` = `projectId`,
   code `INACTIVE_PROJECT`.
 
@@ -207,4 +207,4 @@ Each item of `GET /api/v1/planner/resources` gains `"version": 3`. Nothing else 
 
 Each person written gets the same per-field audit rows as "Editar recurso" (`AuditService.recordChanges`):
 `assignment.project` with the previous and the new project, plus the lead, role, end date, laptop and
-client contact when they change. All the rows of one request share its moment.
+client contact when they change. The rows of each person share its moment.
