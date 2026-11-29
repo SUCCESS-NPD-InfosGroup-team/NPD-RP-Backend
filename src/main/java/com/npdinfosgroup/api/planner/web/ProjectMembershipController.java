@@ -1,7 +1,12 @@
 package com.npdinfosgroup.api.planner.web;
 
+import com.npdinfosgroup.api.planner.dto.request.AssignMembersCommand;
+import com.npdinfosgroup.api.planner.dto.request.AssignMembersRequest;
+import com.npdinfosgroup.api.planner.dto.response.AssignMembersResponse;
 import com.npdinfosgroup.api.planner.dto.response.AssignmentCandidatesResponse;
 import com.npdinfosgroup.api.planner.service.AssignmentCandidateService;
+import com.npdinfosgroup.api.planner.service.ProjectMembershipService;
+import com.npdinfosgroup.api.shared.security.CurrentUser;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.media.Content;
@@ -14,12 +19,15 @@ import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * The team of a project (HU-08): who can join it. Only the Operations administrator ({@code SecurityConfig}).
+ * The team of a project (HU-08): who can join it, and adding or moving people to it. Only the Operations
+ * administrator ({@code SecurityConfig}).
  */
 @RestController
 @RequestMapping("/api/{version}/planner/projects/{projectId}")
@@ -30,13 +38,22 @@ class ProjectMembershipController {
 
 	private final AssignmentCandidateService candidateService;
 
+	private final ProjectMembershipService membershipService;
+
+	private final CurrentUser currentUser;
+
 	/**
 	 * Creates the controller.
 	 *
 	 * @param candidateService reads the people who can join a project
+	 * @param membershipService adds or moves people to a project
+	 * @param currentUser who is calling, recorded in the audit
 	 */
-	ProjectMembershipController(AssignmentCandidateService candidateService) {
+	ProjectMembershipController(AssignmentCandidateService candidateService, ProjectMembershipService membershipService,
+			CurrentUser currentUser) {
 		this.candidateService = candidateService;
+		this.membershipService = membershipService;
+		this.currentUser = currentUser;
 	}
 
 	/**
@@ -71,6 +88,49 @@ class ProjectMembershipController {
 			@RequestParam(name = "q", required = false) String text,
 			@ParameterObject Pageable pageable) {
 		return ResponseEntity.ok(candidateService.findCandidates(projectId, text, pageable));
+	}
+
+	/**
+	 * Adds or moves several people to a project at once, for "Agregar colaboradores" and the bulk action of
+	 * Recursos.
+	 *
+	 * @param projectId the project
+	 * @param request shared values and the members, each with its version and its own values
+	 * @return 200 with the summary
+	 */
+	@PostMapping(path = "/members", version = "v1")
+	@Operation(summary = "Agregar o mover colaboradores al proyecto", description = """
+			Asigna varias personas al proyecto (HU-08 CA-02 a CA-05), de 1 a 100. Solo Operations administrator.
+
+			- `defaults`: líder NPD, rol, laptop y fecha final para todas. Cada persona de `members` puede \
+			repetir cualquiera de esos campos para cambiarlo solo para ella.
+			- Fecha final: la de la persona, si no la de `defaults`, si no la del contrato del proyecto; o \
+			`indefinite = true`. No puede haber pasado.
+			- El líder sigue las reglas de «Editar recurso»: uno nuevo debe ser líder NPD (`NOT_NPD_LEADER`).
+			- Quien venía de otro proyecto cambia de proyecto y pierde su contacto por cliente; la laptop se \
+			conserva si no se elige otra.
+			- Todo o nada: con un error no se guarda a nadie. Los errores de una persona traen `employeeId` e \
+			`index` (su posición en `members`); los de un valor compartido, `field` = `defaults.<campo>`.
+			- Cada persona lleva la `version` de la lista; si otra persona la guardó después, responde 409 con \
+			`members`: `employeeId`, `index`, `currentVersion`, `updatedBy` y `updatedAt` de cada una.
+			- Cada cambio queda en la auditoría de la persona, como en «Editar recurso».""")
+	@ApiResponse(responseCode = "200", description = "Personas asignadas, con `added` (estaban «Sin proyecto») y `moved`")
+	@ApiResponse(responseCode = "400", description = """
+			Datos inválidos (`VALIDATION_FAILED`, detalle en `errors`): por persona `TERMINATED`, \
+			`ALREADY_IN_PROJECT`, `DUPLICATED`, `UNKNOWN_ID`, errores del líder, catálogos y fecha; `members` \
+			vacío o con más de 100 (`REQUIRED`, `TOO_MANY`); proyecto inactivo (`INACTIVE_PROJECT`)""",
+			content = @Content(mediaType = PROBLEM_JSON, schema = @Schema(implementation = ProblemDetail.class)))
+	@ApiResponse(responseCode = "401", description = "Sin token o token inválido (`UNAUTHORIZED`)",
+			content = @Content(mediaType = PROBLEM_JSON, schema = @Schema(implementation = ProblemDetail.class)))
+	@ApiResponse(responseCode = "403", description = "El rol no es Operations administrator (`FORBIDDEN`)",
+			content = @Content(mediaType = PROBLEM_JSON, schema = @Schema(implementation = ProblemDetail.class)))
+	@ApiResponse(responseCode = "404", description = "El proyecto no existe (`NOT_FOUND`)",
+			content = @Content(mediaType = PROBLEM_JSON, schema = @Schema(implementation = ProblemDetail.class)))
+	@ApiResponse(responseCode = "409", description = "Otra persona guardó a alguien de la lista (`CONCURRENT_MODIFICATION`, con `members`)",
+			content = @Content(mediaType = PROBLEM_JSON, schema = @Schema(implementation = ProblemDetail.class)))
+	ResponseEntity<AssignMembersResponse> assign(@Parameter(description = "Id del proyecto") @PathVariable long projectId,
+			@RequestBody AssignMembersRequest request) {
+		return ResponseEntity.ok(membershipService.assign(new AssignMembersCommand(projectId, request, currentUser.username())));
 	}
 
 }
