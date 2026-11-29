@@ -46,6 +46,10 @@ fields to override it.
 - **Client contact:** not part of the assignment data of the screen. A person who changes project or is
   removed loses it, because it belongs to the previous client.
 - **Laptop:** kept when neither `defaults` nor the member set it.
+- **Role in the client:** cleared when neither sets it, like the client contact: it belongs to the previous
+  client.
+- **Lead:** the rules of "Editar recurso". A lead who is not an NPD lead (SCRUM-241) is accepted only when it
+  is the member's current one; otherwise `NOT_NPD_LEADER`.
 
 ## Decision 3 — All or nothing, row by row errors
 
@@ -165,8 +169,8 @@ Row errors (`400 VALIDATION_FAILED`), each with `employeeId` and `index`:
 | `employeeId` | `TERMINATED` | The person is on Baja. |
 | `employeeId` | `ALREADY_IN_PROJECT` | The person is already in this project. |
 | `employeeId` | `DUPLICATED` | The same person appears twice in `members`. |
-| `leaderId` | `REQUIRED` / `UNKNOWN_ID` / `INACTIVE_LEADER` / `SELF_LEADER` | No lead, unknown, on Baja, or the person themselves. |
-| `clientRoleId` / `equipmentId` | `UNKNOWN_ID` | Not in its catalog. |
+| `leaderId` | `REQUIRED` / `UNKNOWN_ID` / `INACTIVE_LEADER` / `SELF_LEADER` / `NOT_NPD_LEADER` | No lead, unknown, on Baja, the person themselves, or not an NPD lead. |
+| `clientRoleId` / `equipmentId` | `UNKNOWN_ID` / `NOT_SPECIFIED_VALUE` | Not in its catalog, or «No especificado». |
 | `endDate` | `REQUIRED` / `DATE_IN_PAST` / `CONFLICTING_VALUES` | No date and no contract end; date passed; date and indefinite. |
 | `version` | `REQUIRED` | The member has no version. |
 
