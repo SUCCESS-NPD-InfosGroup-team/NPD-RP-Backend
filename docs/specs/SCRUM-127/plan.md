@@ -11,8 +11,9 @@ How: [design.md](design.md).
 | 3 | `feature/SCRUM-127-assignment-validation` | PR 0 | 356 lines | Merged ([#113](https://github.com/SUCCESS-NPD-InfosGroup-team/NPD-RP-Backend/pull/113)) |
 | 3b | `feature/SCRUM-127-assignment-values` | PR 3 | 290 lines | Merged ([#114](https://github.com/SUCCESS-NPD-InfosGroup-team/NPD-RP-Backend/pull/114)) |
 | 4 | `feature/SCRUM-127-assignment-service` | PR 3b | 399 lines | Merged ([#115](https://github.com/SUCCESS-NPD-InfosGroup-team/NPD-RP-Backend/pull/115)) |
-| 5 | `feature/SCRUM-127-assignment-endpoint` | PR 4 | 262 lines | In review |
-| 6 | `feature/SCRUM-127-member-removal` | PR 5 | ~350 lines | Pending |
+| 5 | `feature/SCRUM-127-assignment-endpoint` | PR 4 | 262 lines | Merged ([#116](https://github.com/SUCCESS-NPD-InfosGroup-team/NPD-RP-Backend/pull/116)) |
+| 6 | `feature/SCRUM-127-member-removal` | PR 5 | 279 lines | In review |
+| 6b | `feature/SCRUM-127-member-removal-endpoint` | PR 6 | ~250 lines | Pending |
 
 PRs 1–2 (candidates) and PRs 3–5 (assignment) are two independent lines after PR 0; PR 6 goes last. The
 frontend (SCRUM-128) works against the contract of `design.md` until each endpoint is merged.
@@ -92,8 +93,18 @@ Design: contract 2.
 
 Design: contract 3.
 
-- `ProjectMembershipService.remove(...)` and `POST /api/v1/planner/projects/{projectId}/members/removal`,
-  with its OpenAPI description. Clears project, NPD lead, role, end date and client contact; keeps the
-  laptop; audited; all or nothing.
-- Tests: removal of several people, `NOT_IN_PROJECT`, `DUPLICATED`, concurrent change, audit rows, 403,
-  404.
+- `ProjectMembershipService.remove(...)`: each person becomes Sin proyecto (project, NPD lead, role, end date
+  and client contact cleared; laptop kept); audited; all or nothing. Version check as in part 4.
+- `MemberAssignmentValidator.validateRemoval`: `NOT_IN_PROJECT`, `DUPLICATED`, `UNKNOWN_ID`, no version.
+- Records `RemoveMembersRequest`, `MemberRef`, `RemoveMembersCommand`, `RemoveMembersResponse`.
+- Tests (Testcontainers): removal of several people with its audit, row errors, concurrent change.
+
+Measured at about 450 lines with its endpoint, the removal was split in two.
+
+## 6b. Member removal endpoint — part 6b of 6
+
+Design: contract 3.
+
+- `POST /api/v1/planner/projects/{projectId}/members/removal` in `ProjectMembershipController`, with its
+  OpenAPI description; `SecurityConfig` only for the Operations administrator.
+- Tests (`@SpringBootTest`, random port): 200, 400 with row errors, 409, 403 for the other roles, 401, 404.
