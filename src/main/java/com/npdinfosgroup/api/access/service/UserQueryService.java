@@ -36,19 +36,15 @@ public class UserQueryService {
 
 	private final NpdLeadEmployeeService npdLeads;
 
-	private final AccountDeletionProperties deletion;
-
 	/**
 	 * Creates the service.
 	 *
 	 * @param users the users
 	 * @param npdLeads the employee records linked to NPD lead users
-	 * @param deletion when a deactivated account is deleted, shown with it
 	 */
-	UserQueryService(AppUserRepository users, NpdLeadEmployeeService npdLeads, AccountDeletionProperties deletion) {
+	UserQueryService(AppUserRepository users, NpdLeadEmployeeService npdLeads) {
 		this.users = users;
 		this.npdLeads = npdLeads;
-		this.deletion = deletion;
 	}
 
 	/**
@@ -99,9 +95,21 @@ public class UserQueryService {
 			.map(user -> new UserResponse(user.getId(), user.getFullName(), user.getEmail(), user.getRole(),
 					user.getState().name(), user.getLastAccessAt(), user.getCreatedAt(),
 					creators.getOrDefault(user.getCreatedBy().toLowerCase(Locale.ROOT), user.getCreatedBy()),
-					user.getVersion(), toEmployee(user.getEmployeeId(), employees), user.getDisabledAt(),
-					deletion.deletesAt(user.getDisabledAt())))
+					user.getVersion(), toEmployee(user.getEmployeeId(), employees)))
 			.toList();
+	}
+
+	/**
+	 * The name to show for a username of the audit log, for the «por …» of the status bar (HU-11).
+	 * The username of the token is the user's email, so the user is looked up by it, ignoring case.
+	 *
+	 * @param username {@code preferred_username} saved as the actor of a change
+	 * @return the user's full name, or the username unchanged when no user has that email (an account
+	 *         created only in the Keycloak console, or a deleted user)
+	 */
+	@Transactional(readOnly = true)
+	public String displayNameOf(String username) {
+		return users.findByEmail(username.toLowerCase(Locale.ROOT)).map(AppUser::getFullName).orElse(username);
 	}
 
 	/**

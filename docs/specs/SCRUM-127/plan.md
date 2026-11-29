@@ -6,12 +6,14 @@ How: [design.md](design.md).
 | # | Branch | Depends on | Estimate | Status |
 |---|--------|------------|----------|--------|
 | 0 | `docs/SCRUM-127-bulk-assignment-spec` | — | 364 lines | Merged ([#53](https://github.com/SUCCESS-NPD-InfosGroup-team/NPD-RP-Backend/pull/53)) |
-| 1 | `feature/SCRUM-127-roster-version` | PR 0 | 113 lines | In review |
-| 2 | `feature/SCRUM-127-assignment-candidates` | PR 1 | ~395 lines | Pending |
-| 3 | `feature/SCRUM-127-assignment-validation` | PR 0 | ~380 lines | Pending |
-| 4 | `feature/SCRUM-127-assignment-service` | PR 3 | ~350 lines | Pending |
-| 5 | `feature/SCRUM-127-assignment-endpoint` | PR 4 | ~330 lines | Pending |
-| 6 | `feature/SCRUM-127-member-removal` | PR 5 | ~350 lines | Pending |
+| 1 | `feature/SCRUM-127-roster-version` | PR 0 | 113 lines | Merged ([#84](https://github.com/SUCCESS-NPD-InfosGroup-team/NPD-RP-Backend/pull/84)) |
+| 2 | `feature/SCRUM-127-assignment-candidates` | PR 1 | 398 lines | Merged ([#96](https://github.com/SUCCESS-NPD-InfosGroup-team/NPD-RP-Backend/pull/96)) |
+| 3 | `feature/SCRUM-127-assignment-validation` | PR 0 | 356 lines | Merged ([#113](https://github.com/SUCCESS-NPD-InfosGroup-team/NPD-RP-Backend/pull/113)) |
+| 3b | `feature/SCRUM-127-assignment-values` | PR 3 | 290 lines | Merged ([#114](https://github.com/SUCCESS-NPD-InfosGroup-team/NPD-RP-Backend/pull/114)) |
+| 4 | `feature/SCRUM-127-assignment-service` | PR 3b | 399 lines | Merged ([#115](https://github.com/SUCCESS-NPD-InfosGroup-team/NPD-RP-Backend/pull/115)) |
+| 5 | `feature/SCRUM-127-assignment-endpoint` | PR 4 | 262 lines | Merged ([#116](https://github.com/SUCCESS-NPD-InfosGroup-team/NPD-RP-Backend/pull/116)) |
+| 6 | `feature/SCRUM-127-member-removal` | PR 5 | 279 lines | Merged ([#117](https://github.com/SUCCESS-NPD-InfosGroup-team/NPD-RP-Backend/pull/117)) |
+| 6b | `feature/SCRUM-127-member-removal-endpoint` | PR 6 | 254 lines | In review |
 
 PRs 1–2 (candidates) and PRs 3–5 (assignment) are two independent lines after PR 0; PR 6 goes last. The
 frontend (SCRUM-128) works against the contract of `design.md` until each endpoint is merged.
@@ -48,12 +50,23 @@ Design: contract 1.
 Design: Decision 2 and Decision 3, row errors of contract 2. No endpoint yet.
 
 - Request records: `AssignMembersRequest`, `AssignmentDefaults`, `MemberAssignment`.
-- `MemberAssignmentValidator` (`planner/service/validator`): resolves each member's values (override,
-  default, project contract end), checks every row with the rules of "Editar recurso" and collects all
-  the errors with `employeeId` and `index`.
+- `MemberAssignmentValidator` (`planner/service/validator`): who can be assigned. Every row is checked
+  (unknown, on Baja, already in the project, repeated, no version) and all the errors are collected with
+  `employeeId` and `index`; 1 to 100 members.
 - New `FieldErrorCode` values `TERMINATED`, `ALREADY_IN_PROJECT`, `DUPLICATED`, `NOT_IN_PROJECT`,
   `TOO_MANY`, and their Spanish messages in `messages.properties`.
-- Unit tests of every rule and of the end date resolution.
+- Unit tests of every rule.
+
+Measured at about 540 lines with the values of part 3b, the validation was split in two.
+
+## 3b. Assignment values — part 3b of 6
+
+Design: Decision 2, row errors of contract 2.
+
+- `MemberAssignmentValidator` resolves each member's lead, role, laptop and end date (own value, default,
+  project contract end) and checks them with the rules of "Editar recurso", including `NOT_NPD_LEADER`
+  (SCRUM-241) for a new lead. A problem of a shared value is reported once on `defaults.<field>`.
+- Unit tests of every rule and of the resolution.
 
 ## 4. Assignment service — part 4 of 6
 
@@ -80,8 +93,18 @@ Design: contract 2.
 
 Design: contract 3.
 
-- `ProjectMembershipService.remove(...)` and `POST /api/v1/planner/projects/{projectId}/members/removal`,
-  with its OpenAPI description. Clears project, NPD lead, role, end date and client contact; keeps the
-  laptop; audited; all or nothing.
-- Tests: removal of several people, `NOT_IN_PROJECT`, `DUPLICATED`, concurrent change, audit rows, 403,
-  404.
+- `ProjectMembershipService.remove(...)`: each person becomes Sin proyecto (project, NPD lead, role, end date
+  and client contact cleared; laptop kept); audited; all or nothing. Version check as in part 4.
+- `MemberAssignmentValidator.validateRemoval`: `NOT_IN_PROJECT`, `DUPLICATED`, `UNKNOWN_ID`, no version.
+- Records `RemoveMembersRequest`, `MemberRef`, `RemoveMembersCommand`, `RemoveMembersResponse`.
+- Tests (Testcontainers): removal of several people with its audit, row errors, concurrent change.
+
+Measured at about 450 lines with its endpoint, the removal was split in two.
+
+## 6b. Member removal endpoint — part 6b of 6
+
+Design: contract 3.
+
+- `POST /api/v1/planner/projects/{projectId}/members/removal` in `ProjectMembershipController`, with its
+  OpenAPI description; `SecurityConfig` only for the Operations administrator.
+- Tests (`@SpringBootTest`, random port): 200, 400 with row errors, 409, 403 for the other roles, 401, 404.

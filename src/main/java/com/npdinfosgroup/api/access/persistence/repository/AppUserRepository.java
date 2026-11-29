@@ -37,12 +37,12 @@ public interface AppUserRepository extends JpaRepository<AppUser, Long> {
 	List<AppUser> findByEmailIn(Collection<String> emails);
 
 	/**
-	 * The users in a state, for example the deactivated ones whose deletion must be scheduled again.
+	 * The user with an email, to show the name of who made the last change of the status bar.
 	 *
-	 * @param state state of the account
-	 * @return the users
+	 * @param email email in lower case, as it is stored
+	 * @return the user, if there is one
 	 */
-	List<AppUser> findByState(AppUserState state);
+	Optional<AppUser> findByEmail(String email);
 
 	/**
 	 * Whether a user is already linked to an employee record.
