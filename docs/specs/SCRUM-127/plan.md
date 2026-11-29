@@ -9,8 +9,8 @@ How: [design.md](design.md).
 | 1 | `feature/SCRUM-127-roster-version` | PR 0 | 113 lines | Merged ([#84](https://github.com/SUCCESS-NPD-InfosGroup-team/NPD-RP-Backend/pull/84)) |
 | 2 | `feature/SCRUM-127-assignment-candidates` | PR 1 | 398 lines | Merged ([#96](https://github.com/SUCCESS-NPD-InfosGroup-team/NPD-RP-Backend/pull/96)) |
 | 3 | `feature/SCRUM-127-assignment-validation` | PR 0 | 356 lines | Merged ([#113](https://github.com/SUCCESS-NPD-InfosGroup-team/NPD-RP-Backend/pull/113)) |
-| 3b | `feature/SCRUM-127-assignment-values` | PR 3 | 290 lines | In review |
-| 4 | `feature/SCRUM-127-assignment-service` | PR 3 | ~350 lines | Pending |
+| 3b | `feature/SCRUM-127-assignment-values` | PR 3 | 290 lines | Merged ([#114](https://github.com/SUCCESS-NPD-InfosGroup-team/NPD-RP-Backend/pull/114)) |
+| 4 | `feature/SCRUM-127-assignment-service` | PR 3b | 399 lines | In review |
 | 5 | `feature/SCRUM-127-assignment-endpoint` | PR 4 | ~330 lines | Pending |
 | 6 | `feature/SCRUM-127-member-removal` | PR 5 | ~350 lines | Pending |
 
