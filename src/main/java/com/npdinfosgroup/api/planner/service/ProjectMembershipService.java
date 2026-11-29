@@ -5,12 +5,17 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.function.IntConsumer;
 
 import com.npdinfosgroup.api.history.service.AuditService;
 import com.npdinfosgroup.api.planner.dto.request.AssignMembersCommand;
+import com.npdinfosgroup.api.planner.dto.request.MemberRef;
+import com.npdinfosgroup.api.planner.dto.request.RemoveMembersCommand;
 import com.npdinfosgroup.api.planner.dto.response.AssignMembersResponse;
 import com.npdinfosgroup.api.planner.dto.response.IdName;
+import com.npdinfosgroup.api.planner.dto.response.IdNameVersion;
 import com.npdinfosgroup.api.planner.dto.response.MemberSummary;
+import com.npdinfosgroup.api.planner.dto.response.RemoveMembersResponse;
 import com.npdinfosgroup.api.planner.persistence.entity.Employee;
 import com.npdinfosgroup.api.planner.persistence.entity.Project;
 import com.npdinfosgroup.api.planner.persistence.repository.EmployeeRepository;
@@ -31,7 +36,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * The team of a project (HU-08): adds or moves several people to it at once (SCRUM-127, CA-02 to CA-05).
+ * The team of a project (HU-08): adds, moves or removes several people at once (SCRUM-127, CA-02 to CA-06).
  * <p>
  * All or nothing: every member is validated and its version checked before anything is written, and the
  * assignments and their audit rows are saved in one transaction.
@@ -88,25 +93,17 @@ public class ProjectMembershipService {
 					List.of(FieldProblem.of("projectId", FieldErrorCode.INACTIVE_PROJECT)));
 		}
 		List<ResolvedMember> members = validator.validate(project, command.request());
-		checkVersions(members);
-		List<Map<String, String>> before = new ArrayList<>();
-		List<IdName> previous = new ArrayList<>();
-		for (ResolvedMember member : members) {
-			Employee employee = member.employee();
-			before.add(mapper.auditValues(employee));
-			previous.add(employee.getProject() == null ? null
-					: new IdName(employee.getProjectId(), employee.getProject().getName()));
-			write(member, project.getId());
-		}
-		save();
+		List<Employee> people = members.stream().map(ResolvedMember::employee).toList();
+		checkVersions(people, members.stream().map(ResolvedMember::version).toList());
+		List<IdName> previous = people.stream()
+			.map(employee -> employee.getProject() == null ? null
+					: new IdName(employee.getProjectId(), employee.getProject().getName()))
+			.toList();
+		writeAndAudit(people, index -> write(members.get(index), project.getId()), command.actor());
 		List<MemberSummary> summaries = new ArrayList<>();
 		for (int index = 0; index < members.size(); index++) {
 			ResolvedMember member = members.get(index);
 			Employee employee = member.employee();
-			// Loads what the database set: the new version and the new project, lead and catalogs
-			employees.refresh(employee);
-			audit.recordChanges(ResourceQueryService.AUDIT_ENTITY, employee.getId(), before.get(index),
-					mapper.auditValues(employee), command.actor());
 			summaries.add(new MemberSummary(employee.getId(), employee.getFullName(), previous.get(index),
 					member.endDate(), member.indefinite(), employee.getVersion()));
 		}
@@ -117,12 +114,55 @@ public class ProjectMembershipService {
 				members.size() - added, summaries);
 	}
 
+	/**
+	 * Removes several people from a project: each one becomes «Sin proyecto», losing the project, its NPD
+	 * lead, role, end date and client contact; the laptop is kept.
+	 *
+	 * @param command the project, the people with their versions, and who removes them
+	 * @return the project and each person with its new version
+	 * @throws NotFoundException if the project does not exist
+	 * @throws ValidationException with every invalid row
+	 * @throws ApiException {@link ErrorCode#CONCURRENT_MODIFICATION} with {@code members} if someone saved any
+	 *         of the people after the version that was read
+	 */
+	@Transactional
+	public RemoveMembersResponse remove(RemoveMembersCommand command) {
+		Project project = projects.findById(command.projectId())
+			.orElseThrow(() -> new NotFoundException(command.projectId()));
+		List<Employee> people = validator.validateRemoval(project, command.request());
+		checkVersions(people, command.request().members().stream().map(MemberRef::version).toList());
+		writeAndAudit(people, index -> leave(people.get(index)), command.actor());
+		log.info("{} people removed from project {}", people.size(), project.getId());
+		return new RemoveMembersResponse(new IdName(project.getId(), project.getName()), people.size(), people.stream()
+			.map(employee -> new IdNameVersion(employee.getId(), employee.getFullName(), employee.getVersion()))
+			.toList());
+	}
+
+	/**
+	 * Changes every person in one write and audits each one like "Editar recurso"; afterwards each person
+	 * holds what the database saved, with its new version.
+	 */
+	private void writeAndAudit(List<Employee> people, IntConsumer change, String actor) {
+		List<Map<String, String>> before = people.stream().map(mapper::auditValues).toList();
+		for (int index = 0; index < people.size(); index++) {
+			change.accept(index);
+		}
+		save();
+		for (int index = 0; index < people.size(); index++) {
+			Employee employee = people.get(index);
+			// Loads what the database set: the new version and the new project, lead and catalogs
+			employees.refresh(employee);
+			audit.recordChanges(ResourceQueryService.AUDIT_ENTITY, employee.getId(), before.get(index),
+					mapper.auditValues(employee), actor);
+		}
+	}
+
 	/** 409 if anyone was saved after the screen read them, listing each of them so the screen can reload. */
-	private void checkVersions(List<ResolvedMember> members) {
+	private void checkVersions(List<Employee> people, List<Integer> versions) {
 		List<Map<String, Object>> changed = new ArrayList<>();
-		for (int index = 0; index < members.size(); index++) {
-			Employee employee = members.get(index).employee();
-			if (!Objects.equals(members.get(index).version(), employee.getVersion())) {
+		for (int index = 0; index < people.size(); index++) {
+			Employee employee = people.get(index);
+			if (!Objects.equals(versions.get(index), employee.getVersion())) {
 				changed.add(changedMember(employee, index));
 			}
 		}
@@ -154,7 +194,16 @@ public class ProjectMembershipService {
 		employee.setClientContactEmail(null);
 	}
 
-	/** Writes every assignment; Hibernate updates a row only if its version is still the one loaded. */
+	/** A person leaves its project: «Sin proyecto», without project data; the laptop is kept. */
+	private static void leave(Employee employee) {
+		employee.setProjectId(null);
+		employee.setLeaderId(null);
+		employee.setClientRoleId(null);
+		employee.setProjectEndDate(null);
+		employee.setClientContactEmail(null);
+	}
+
+	/** Writes every change; Hibernate updates a row only if its version is still the one loaded. */
 	private void save() {
 		try {
 			employees.flush();

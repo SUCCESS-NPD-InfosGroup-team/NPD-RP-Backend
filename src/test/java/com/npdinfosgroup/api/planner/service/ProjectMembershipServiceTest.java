@@ -13,8 +13,13 @@ import com.npdinfosgroup.api.planner.dto.request.AssignMembersCommand;
 import com.npdinfosgroup.api.planner.dto.request.AssignMembersRequest;
 import com.npdinfosgroup.api.planner.dto.request.AssignmentDefaults;
 import com.npdinfosgroup.api.planner.dto.request.MemberAssignment;
+import com.npdinfosgroup.api.planner.dto.request.MemberRef;
+import com.npdinfosgroup.api.planner.dto.request.RemoveMembersCommand;
+import com.npdinfosgroup.api.planner.dto.request.RemoveMembersRequest;
 import com.npdinfosgroup.api.planner.dto.response.AssignMembersResponse;
+import com.npdinfosgroup.api.planner.dto.response.IdNameVersion;
 import com.npdinfosgroup.api.planner.dto.response.MemberSummary;
+import com.npdinfosgroup.api.planner.dto.response.RemoveMembersResponse;
 import com.npdinfosgroup.api.shared.exception.ApiException;
 import com.npdinfosgroup.api.shared.exception.ErrorCode;
 import com.npdinfosgroup.api.shared.exception.FieldErrorCode;
@@ -142,6 +147,61 @@ class ProjectMembershipServiceTest {
 			.extracting(problem -> tuple(problem.field(), problem.code()))
 			.containsExactly(tuple("projectId", FieldErrorCode.INACTIVE_PROJECT));
 		assertNothingWritten();
+	}
+
+	/** Ana and Beto leave Core QA: project data cleared, laptop kept, and the change audited. */
+	@Test
+	void removesPeople() {
+		putOnCore();
+
+		RemoveMembersResponse response = remove(new MemberRef(ana, 0), new MemberRef(beto, 0));
+
+		assertThat(response.removed()).isEqualTo(2);
+		assertThat(response.members()).extracting(IdNameVersion::id, IdNameVersion::version)
+			.containsExactly(tuple(ana, 1), tuple(beto, 1));
+		assertThat(jdbc.sql("""
+				SELECT count(*) FROM employee WHERE id IN (:ids) AND project_id IS NULL AND leader_id IS NULL
+				  AND project_end_date IS NULL AND equipment_provider_id IS NOT NULL""")
+			.param("ids", List.of(ana, beto))
+			.query(Long.class)
+			.single()).isEqualTo(2);
+		assertThat(audit(ana)).contains(tuple("assignment.project", "PM Core QA", null),
+				tuple("assignment.leader", "Lidia Lead", null));
+	}
+
+	/** Who is not in the project, repeated or unknown is reported on its row; a stale version is a 409. */
+	@Test
+	void removesNobodyWhenARowIsWrong() {
+		putOnCore();
+
+		ValidationException error = catchThrowableOfType(ValidationException.class, () -> remove(new MemberRef(ana, 0),
+				new MemberRef(pedro, 0), new MemberRef(ana, 0), new MemberRef(999_999_999L, 0)));
+		assertThat(error.getProblems()).extracting(problem -> tuple(problem.code(), problem.details().get("index")))
+			.containsExactly(tuple(FieldErrorCode.NOT_IN_PROJECT, 1), tuple(FieldErrorCode.DUPLICATED, 2),
+					tuple(FieldErrorCode.UNKNOWN_ID, 3));
+		jdbc.sql("UPDATE employee SET version = 2 WHERE id = :id").param("id", beto).update();
+		ApiException stale = catchThrowableOfType(ApiException.class,
+				() -> remove(new MemberRef(ana, 0), new MemberRef(beto, 0)));
+		assertThat(stale.getCode()).isEqualTo(ErrorCode.CONCURRENT_MODIFICATION);
+		assertThat(jdbc.sql("SELECT count(*) FROM employee WHERE project_id = :core").param("core", coreId)
+			.query(Long.class)
+			.single()).isEqualTo(2);
+	}
+
+	/** Puts Ana and Beto on Core QA with Lidia as lead, an end date and a laptop. */
+	private void putOnCore() {
+		jdbc.sql("""
+				UPDATE employee SET project_id = :core, leader_id = :lead, project_end_date = DATE '2027-06-30',
+				       equipment_provider_id = (SELECT id FROM equipment_provider WHERE code = 'INFOS')
+				WHERE id IN (:ids)""")
+			.param("core", coreId)
+			.param("lead", lidia)
+			.param("ids", List.of(ana, beto))
+			.update();
+	}
+
+	private RemoveMembersResponse remove(MemberRef... members) {
+		return service.remove(new RemoveMembersCommand(coreId, new RemoveMembersRequest(List.of(members)), ACTOR));
 	}
 
 	/** Assigns to Core QA with Lidia as the shared lead. */

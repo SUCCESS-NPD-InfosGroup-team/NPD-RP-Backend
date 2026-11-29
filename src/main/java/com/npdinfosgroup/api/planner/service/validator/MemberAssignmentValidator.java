@@ -19,6 +19,8 @@ import java.util.stream.Stream;
 import com.npdinfosgroup.api.planner.dto.request.AssignMembersRequest;
 import com.npdinfosgroup.api.planner.dto.request.AssignmentDefaults;
 import com.npdinfosgroup.api.planner.dto.request.MemberAssignment;
+import com.npdinfosgroup.api.planner.dto.request.MemberRef;
+import com.npdinfosgroup.api.planner.dto.request.RemoveMembersRequest;
 import com.npdinfosgroup.api.planner.persistence.entity.Catalog;
 import com.npdinfosgroup.api.planner.persistence.entity.Employee;
 import com.npdinfosgroup.api.planner.persistence.entity.Project;
@@ -35,7 +37,7 @@ import org.springframework.stereotype.Component;
  * <p>
  * Every problem is collected, so the screen marks all the wrong rows at once. A row problem carries the
  * person ({@code employeeId}) and its position in {@code members} ({@code index}); a problem of a shared
- * value is reported once, on {@code defaults.<field>}.
+ * value is reported once, on {@code defaults.<field>}. It also checks who a bulk removal takes out of a project.
  */
 @Component
 public class MemberAssignmentValidator {
@@ -97,11 +99,7 @@ public class MemberAssignmentValidator {
 	 * @throws ValidationException with every problem, when there is at least one
 	 */
 	public List<ResolvedMember> validate(Project project, AssignMembersRequest request) {
-		List<MemberAssignment> members = Objects.requireNonNullElse(request.members(), List.of());
-		if (members.isEmpty() || members.size() > MAX_MEMBERS) {
-			throw new ValidationException(MESSAGE_SCOPE, List.of(FieldProblem.of("members",
-					members.isEmpty() ? FieldErrorCode.REQUIRED : FieldErrorCode.TOO_MANY)));
-		}
+		List<MemberAssignment> members = checkSize(request.members());
 		AssignmentDefaults defaults = Objects.requireNonNullElse(request.defaults(),
 				new AssignmentDefaults(null, null, null, null, null));
 		Check check = new Check(project, defaults, load(members, defaults),
@@ -119,6 +117,57 @@ public class MemberAssignmentValidator {
 				.toList());
 		}
 		return resolved;
+	}
+
+	/**
+	 * Validates who a bulk removal takes out of a project: each person must be in it, and only once.
+	 *
+	 * @param project the project, already found
+	 * @param request the people, each with the version the screen showed
+	 * @return the person of each member of the request, in the same order
+	 * @throws ValidationException with every problem, when there is at least one
+	 */
+	public List<Employee> validateRemoval(Project project, RemoveMembersRequest request) {
+		List<MemberRef> members = checkSize(request.members());
+		Map<Long, Employee> people = employees
+			.findAllById(members.stream().map(MemberRef::employeeId).filter(Objects::nonNull).collect(Collectors.toSet()))
+			.stream()
+			.collect(Collectors.toMap(Employee::getId, Function.identity()));
+		List<FieldProblem> problems = new ArrayList<>();
+		Set<Long> seen = new HashSet<>();
+		List<Employee> found = new ArrayList<>();
+		for (int index = 0; index < members.size(); index++) {
+			Long id = members.get(index).employeeId();
+			Map<String, Object> row = id == null ? Map.of(INDEX, index) : Map.of("employeeId", id, INDEX, index);
+			Employee employee = id == null ? null : people.get(id);
+			FieldErrorCode code = id == null ? FieldErrorCode.REQUIRED
+					: !seen.add(id) ? FieldErrorCode.DUPLICATED
+					: employee == null ? FieldErrorCode.UNKNOWN_ID
+					: !project.getId().equals(employee.getProjectId()) ? FieldErrorCode.NOT_IN_PROJECT : null;
+			if (code != null) {
+				problems.add(new FieldProblem("employeeId", code, List.of(), row));
+			}
+			else if (members.get(index).version() == null) {
+				problems.add(new FieldProblem("version", FieldErrorCode.REQUIRED, List.of(), row));
+			}
+			else {
+				found.add(employee);
+			}
+		}
+		if (!problems.isEmpty()) {
+			throw new ValidationException(MESSAGE_SCOPE, problems);
+		}
+		return found;
+	}
+
+	/** The members of a request: from 1 to {@link #MAX_MEMBERS}, else the request is rejected at once. */
+	private static <T> List<T> checkSize(List<T> requested) {
+		List<T> members = Objects.requireNonNullElse(requested, List.of());
+		if (members.isEmpty() || members.size() > MAX_MEMBERS) {
+			throw new ValidationException(MESSAGE_SCOPE, List.of(FieldProblem.of("members",
+					members.isEmpty() ? FieldErrorCode.REQUIRED : FieldErrorCode.TOO_MANY)));
+		}
+		return members;
 	}
 
 	/** The members and every lead named in the request, by id, in one query. */
