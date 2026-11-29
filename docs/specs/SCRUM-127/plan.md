@@ -12,8 +12,8 @@ How: [design.md](design.md).
 | 3b | `feature/SCRUM-127-assignment-values` | PR 3 | 290 lines | Merged ([#114](https://github.com/SUCCESS-NPD-InfosGroup-team/NPD-RP-Backend/pull/114)) |
 | 4 | `feature/SCRUM-127-assignment-service` | PR 3b | 399 lines | Merged ([#115](https://github.com/SUCCESS-NPD-InfosGroup-team/NPD-RP-Backend/pull/115)) |
 | 5 | `feature/SCRUM-127-assignment-endpoint` | PR 4 | 262 lines | Merged ([#116](https://github.com/SUCCESS-NPD-InfosGroup-team/NPD-RP-Backend/pull/116)) |
-| 6 | `feature/SCRUM-127-member-removal` | PR 5 | 279 lines | In review |
-| 6b | `feature/SCRUM-127-member-removal-endpoint` | PR 6 | ~250 lines | Pending |
+| 6 | `feature/SCRUM-127-member-removal` | PR 5 | 279 lines | Merged ([#117](https://github.com/SUCCESS-NPD-InfosGroup-team/NPD-RP-Backend/pull/117)) |
+| 6b | `feature/SCRUM-127-member-removal-endpoint` | PR 6 | 254 lines | In review |
 
 PRs 1–2 (candidates) and PRs 3–5 (assignment) are two independent lines after PR 0; PR 6 goes last. The
 frontend (SCRUM-128) works against the contract of `design.md` until each endpoint is merged.
