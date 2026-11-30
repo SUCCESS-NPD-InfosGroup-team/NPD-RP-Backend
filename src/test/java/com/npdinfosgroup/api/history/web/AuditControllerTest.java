@@ -92,27 +92,30 @@ class AuditControllerTest {
 	}
 
 	/**
-	 * A resource never changed through the API (imported) has no last change: 204 for every role that
-	 * reads the history, with no body.
+	 * A resource never changed through the API (imported) has no last change: 204 for every role, with
+	 * no body. It is part of the resource detail panel, so a Guest reads it too, unlike the rest of the
+	 * history.
 	 *
 	 * @param role realm role used as the token
 	 */
 	@ParameterizedTest
-	@ValueSource(strings = { "operations-administrator", "customer-success" })
+	@ValueSource(strings = { "operations-administrator", "customer-success", "guest" })
 	void answersNoContentWithoutChanges(String role) {
 		get(role, RESOURCE + 1).expectStatus().isNoContent().expectBody().isEmpty();
 	}
 
-	/** A Guest has no access to the history: 403 and no data, even for a resource with changes. */
+	/** A Guest reads the last change of a resource, as the detail panel shows it. */
 	@Test
-	void forbidsTheGuest() {
+	void letsTheGuestReadTheLastChange() {
 		insert("employee", RESOURCE, "CREATE", "name", null, "Ana Torres", "rt.admin", REGISTERED);
 
-		get("guest", RESOURCE).expectStatus()
-			.isForbidden()
-			.expectBody()
-			.jsonPath("$.code").isEqualTo("FORBIDDEN")
-			.jsonPath("$.fields").doesNotExist();
+		get("guest", RESOURCE).expectStatus().isOk().expectBody().jsonPath("$.action").isEqualTo("CREATE");
+	}
+
+	/** A token without a known role does not read the last change: the default deny still applies. */
+	@Test
+	void forbidsATokenWithoutAKnownRole() {
+		get("unknown-role", RESOURCE).expectStatus().isForbidden();
 	}
 
 	/** Without a valid token nothing is read; a malformed id is a bad request. */

@@ -60,6 +60,8 @@ class SecurityConfig {
 				.requestMatchers(HttpMethod.POST, "/api/*/planner/projects/*/members", "/api/*/planner/projects/*/members/removal")
 					.hasRole(operationsAdministrator)
 				.requestMatchers(HttpMethod.GET, "/api/*/history/resources/*/audit-log").hasRole(operationsAdministrator)
+				// "Último cambio" belongs to the resource detail panel, which every role sees
+				.requestMatchers(HttpMethod.GET, "/api/*/history/resources/*/last-change").hasAnyRole(Role.realmNames())
 				// The rest of the history: read-only for Sales / Customer Success, no access for the other roles
 				.requestMatchers(HttpMethod.GET, "/api/*/history/**").hasAnyRole(operationsAdministrator, customerSuccess)
 				// User management, whatever the method: only Operations administrators
