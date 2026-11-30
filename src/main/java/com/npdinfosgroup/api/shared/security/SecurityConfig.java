@@ -22,7 +22,8 @@ import org.springframework.security.web.SecurityFilterChain;
  * <p>
  * Roles come from the token's {@code realm_access.roles} claim and permissions are checked here, by
  * route and method, so a hidden button in the frontend is never the only barrier. Only the health
- * check and, in dev mode, the API docs are public.
+ * check and, in dev mode, the API docs are public; every other route needs one of the {@link Role}s,
+ * so a valid token without a known role is denied (403).
  * <p>
  * CSRF protection stays on. The resource server skips it for requests with a bearer token, which is
  * how the frontend calls the API, so it only stops writes without token; those answer 401 (see
@@ -47,6 +48,7 @@ class SecurityConfig {
 	@Bean
 	SecurityFilterChain apiSecurity(HttpSecurity http, ProblemDetailsSecurityHandler errorHandler) throws Exception {
 		String operationsAdministrator = Role.OPERATIONS_ADMINISTRATOR.realmName();
+		String customerSuccess = Role.CUSTOMER_SUCCESS.realmName();
 		http.sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
 			.authorizeHttpRequests(auth -> auth
 				// The docs are off outside APP_DEV_MODE, so these routes answer 404 there
@@ -58,9 +60,12 @@ class SecurityConfig {
 				.requestMatchers(HttpMethod.POST, "/api/*/planner/projects/*/members", "/api/*/planner/projects/*/members/removal")
 					.hasRole(operationsAdministrator)
 				.requestMatchers(HttpMethod.GET, "/api/*/history/resources/*/audit-log").hasRole(operationsAdministrator)
+				// The rest of the history: read-only for Sales / Customer Success, no access for the other roles
+				.requestMatchers(HttpMethod.GET, "/api/*/history/**").hasAnyRole(operationsAdministrator, customerSuccess)
 				// User management, whatever the method: only Operations administrators
 				.requestMatchers("/api/*/access/**").hasRole(operationsAdministrator)
-				.anyRequest().authenticated())
+				// Default deny: a valid token without a known role reaches nothing
+				.anyRequest().hasAnyRole(Role.realmNames()))
 			.oauth2ResourceServer(oauth2 -> oauth2
 				.jwt(jwt -> jwt.jwtAuthenticationConverter(jwtAuthenticationConverter()))
 				.authenticationEntryPoint(errorHandler)

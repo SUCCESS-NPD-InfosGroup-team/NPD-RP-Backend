@@ -37,6 +37,15 @@ public enum Role {
 	}
 
 	/**
+	 * Realm names of every role, for rules that any known role may pass.
+	 *
+	 * @return the realm role names, in declaration order
+	 */
+	public static String[] realmNames() {
+		return Arrays.stream(values()).map(Role::realmName).toArray(String[]::new);
+	}
+
+	/**
 	 * The role with a realm name.
 	 *
 	 * @param realmName name of the role in the realm, as the token and the API send it
