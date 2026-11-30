@@ -62,6 +62,9 @@ public enum ErrorCode {
 	 */
 	EMPLOYEE_NOT_LINKABLE(HttpStatus.CONFLICT),
 
+	/** The resource is already on Baja; its termination date or reason is changed by editing the resource. */
+	RESOURCE_TERMINATED(HttpStatus.CONFLICT),
+
 	/** The database could not be reached; nothing was saved and the request can be retried. */
 	SERVICE_UNAVAILABLE(HttpStatus.SERVICE_UNAVAILABLE),
 
