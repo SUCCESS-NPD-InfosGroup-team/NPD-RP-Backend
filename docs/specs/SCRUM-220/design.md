@@ -33,10 +33,12 @@ No migration: `employee.status_id`, `termination_date` and `termination_reason_i
 
 So that both ways give the same record (spec, "Agreed details"):
 
-- **Validation** reuses `ResourceRequestValidator`: a new public method `validateTermination(TerminationRequest,
-  LocalDate hireDate)` runs the existing private `checkTermination` (required date and reason, date not
-  before the hire date, active reason of `TERMINATION_REASONS`: unknown → `UNKNOWN_ID`, inactive, as
-  "Cambio de rol" is → `NOT_SPECIFIED_VALUE`) and returns the id of the Baja status. Every problem comes back together in one `400`.
+- **Validation** reuses `ResourceRequestValidator`: a new public method
+  `validateTermination(TerminateResourceCommand, LocalDate hireDate)` requires the `version` and runs the
+  existing private `checkTermination` on a `TerminationRequest` built from the command (required date and
+  reason, date not before the hire date, active reason of `TERMINATION_REASONS`: unknown → `UNKNOWN_ID`,
+  inactive, as "Cambio de rol" is → `NOT_SPECIFIED_VALUE`). It returns the id of the Baja status. Every
+  problem comes back together in one `400`.
 - **The write** reuses `ResourceFields`: status = Baja, the termination date and reason, and
   `leaveProject` (project, NPD lead, role in the client, laptop, client contact and project end date
   cleared, BD-08). A person Sin proyecto only changes status and termination.
@@ -95,7 +97,8 @@ error.RESOURCE_TERMINATED.detail=Este recurso ya está de Baja. Para cambiar su 
 `termination` is the existing `TerminationRequest`, so the field names of the errors are the ones the
 edit form already shows (`termination.date`, `termination.reasonId`). New DTOs: `TerminateResourceRequest
 (Integer version, TerminationRequest termination)` and `TerminateResourceCommand(long id, Integer version,
-TerminationRequest termination, String actor)`.
+LocalDate terminationDate, Short reasonId, String actor)`. The command carries plain values, not the
+request record, like `ProjectActivationCommand`: the service does not depend on the shape of the JSON.
 
 Answer `200`: the same `ResourceResponse` as `GET`/`PUT /resources/{id}`, with `status` Baja, the
 `termination` filled, no project and the new `version`, so the detail can redraw itself without another

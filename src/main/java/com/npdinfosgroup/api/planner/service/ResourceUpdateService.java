@@ -5,6 +5,7 @@ import java.util.List;
 import java.util.Map;
 
 import com.npdinfosgroup.api.history.service.AuditService;
+import com.npdinfosgroup.api.planner.dto.request.TerminateResourceCommand;
 import com.npdinfosgroup.api.planner.dto.request.UpdateResourceCommand;
 import com.npdinfosgroup.api.planner.dto.request.UpdateResourceRequest;
 import com.npdinfosgroup.api.planner.dto.response.ResourceResponse;
@@ -24,7 +25,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Edits the record of a resource (HU-02) and audits every field that changed.
+ * Edits the record of a resource (HU-02), or only registers its departure (HU-09), and audits every
+ * field that changed.
  * <p>
  * The edit replaces the whole record with the one the form sends. It is saved only if nobody saved the
  * record after the user read it (its {@code version}), so two people editing at once never overwrite
@@ -94,14 +96,55 @@ public class ResourceUpdateService {
 		short statusId = validator.validateUpdate(id, request, employee.getLeaderId(), employee.getTerminationReasonId());
 		Map<String, String> before = mapper.auditValues(employee);
 		ResourceFields.copy(request, statusId, employee);
+		return saveAndAudit(employee, before, command.actor());
+	}
+
+	/**
+	 * Registers the departure of a resource from its detail (HU-09): it goes on Baja with its
+	 * termination date and reason and leaves its project, the same record an edit to Baja gives. The
+	 * people this resource leads keep it as their lead.
+	 *
+	 * @param command the resource id, the version that was read, the termination date and reason, and
+	 *        who registers it
+	 * @return the saved record, with its new version
+	 * @throws NotFoundException if the resource does not exist
+	 * @throws ApiException {@link ErrorCode#CONCURRENT_MODIFICATION} if someone saved the record after
+	 *         the version that was read, or {@link ErrorCode#RESOURCE_TERMINATED} if it is already on Baja
+	 * @throws ValidationException with every invalid field
+	 */
+	@Transactional
+	public ResourceResponse terminate(TerminateResourceCommand command) {
+		long id = command.id();
+		Employee employee = employees.findDetailedById(id).orElseThrow(() -> new NotFoundException(id));
+		// Checked first: a resource put on Baja by someone else meanwhile is a concurrent change
+		if (command.version() != null && !command.version().equals(employee.getVersion())) {
+			throw concurrentModification(employee);
+		}
+		if (ResourceRequestValidator.TERMINATED.equals(employee.getStatus().getCode())) {
+			throw new ApiException(ErrorCode.RESOURCE_TERMINATED, List.of(), Map.of());
+		}
+		short terminatedId = validator.validateTermination(command, employee.getHireDate());
+		Map<String, String> before = mapper.auditValues(employee);
+		employee.setStatusId(terminatedId);
+		employee.setTerminationDate(command.terminationDate());
+		employee.setTerminationReasonId(command.reasonId());
+		ResourceFields.leaveProject(employee);
+		return saveAndAudit(employee, before, command.actor());
+	}
+
+	/**
+	 * Saves the changed employee, audits every field that changed against the values before the
+	 * change, and builds the response. Without changes nothing is audited and the last actor is kept.
+	 */
+	private ResourceResponse saveAndAudit(Employee employee, Map<String, String> before, String actor) {
+		long id = employee.getId();
 		save(employee);
 		// Loads what the database set: the new version, generated columns and the related catalogs
 		employees.refresh(employee);
 		int changes = audit.recordChanges(ResourceQueryService.AUDIT_ENTITY, id, before, mapper.auditValues(employee),
-				command.actor());
-		String updatedBy = changes > 0 ? command.actor()
-				: audit.findLastActor(ResourceQueryService.AUDIT_ENTITY, id).orElse(null);
-		log.info("Resource {} updated, {} field(s) changed", id, changes);
+				actor);
+		String updatedBy = changes > 0 ? actor : audit.findLastActor(ResourceQueryService.AUDIT_ENTITY, id).orElse(null);
+		log.info("Resource {} saved, {} field(s) changed", id, changes);
 		return mapper.toResponse(employee, queries.situationOf(id), updatedBy);
 	}
 
