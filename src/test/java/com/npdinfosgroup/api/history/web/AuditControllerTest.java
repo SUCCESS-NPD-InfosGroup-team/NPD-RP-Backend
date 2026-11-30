@@ -62,7 +62,7 @@ class AuditControllerTest {
 		insert("employee", RESOURCE, "UPDATE", "future.field", "a", null, "rt.maria", EDITED);
 		insert("project", RESOURCE, "UPDATE", "name", "Old", "New", "rt.other", EDITED.plusSeconds(60));
 
-		get("guest", RESOURCE).expectStatus()
+		get("customer-success", RESOURCE).expectStatus()
 			.isOk()
 			.expectBody()
 			.jsonPath("$.action").isEqualTo("UPDATE")
@@ -81,7 +81,7 @@ class AuditControllerTest {
 		insert("employee", RESOURCE, "CREATE", "employeeNumber", null, "1045", "rt.admin", REGISTERED);
 		insert("employee", RESOURCE, "CREATE", "status", null, "Activo", "rt.admin", REGISTERED);
 
-		get("npd-leader", RESOURCE).expectStatus()
+		get("operations-administrator", RESOURCE).expectStatus()
 			.isOk()
 			.expectBody()
 			.jsonPath("$.action").isEqualTo("CREATE")
@@ -93,14 +93,29 @@ class AuditControllerTest {
 
 	/**
 	 * A resource never changed through the API (imported) has no last change: 204 for every role, with
-	 * no body.
+	 * no body. It is part of the resource detail panel, so a Guest reads it too, unlike the rest of the
+	 * history.
 	 *
 	 * @param role realm role used as the token
 	 */
 	@ParameterizedTest
-	@ValueSource(strings = { "operations-administrator", "npd-leader", "customer-success", "guest" })
+	@ValueSource(strings = { "operations-administrator", "customer-success", "guest" })
 	void answersNoContentWithoutChanges(String role) {
 		get(role, RESOURCE + 1).expectStatus().isNoContent().expectBody().isEmpty();
+	}
+
+	/** A Guest reads the last change of a resource, as the detail panel shows it. */
+	@Test
+	void letsTheGuestReadTheLastChange() {
+		insert("employee", RESOURCE, "CREATE", "name", null, "Ana Torres", "rt.admin", REGISTERED);
+
+		get("guest", RESOURCE).expectStatus().isOk().expectBody().jsonPath("$.action").isEqualTo("CREATE");
+	}
+
+	/** A token without a known role does not read the last change: the default deny still applies. */
+	@Test
+	void forbidsATokenWithoutAKnownRole() {
+		get("unknown-role", RESOURCE).expectStatus().isForbidden();
 	}
 
 	/** Without a valid token nothing is read; a malformed id is a bad request. */
@@ -110,7 +125,7 @@ class AuditControllerTest {
 		get(TestSecurityConfiguration.INVALID_TOKEN, RESOURCE).expectStatus().isUnauthorized();
 		client.get()
 			.uri("/api/v1/history/resources/abc/last-change")
-			.header(AUTHORIZATION, "Bearer guest")
+			.header(AUTHORIZATION, "Bearer customer-success")
 			.exchange()
 			.expectStatus()
 			.isBadRequest()
