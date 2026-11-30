@@ -5,7 +5,7 @@ How: [design.md](design.md).
 
 | # | Branch | Depends on | Estimate | Status |
 |---|--------|------------|----------|--------|
-| 0 | `docs/SCRUM-220-termination-spec` | — | 277 lines | Pending |
+| 0 | `docs/SCRUM-220-termination-spec` | — | 277 lines | Merged ([#121](https://github.com/SUCCESS-NPD-InfosGroup-team/NPD-RP-Backend/pull/121)) |
 | 1 | `feature/SCRUM-220-termination-service` | PR 0 | 270 lines | Pending |
 | 2 | `feature/SCRUM-220-termination-endpoint` | PR 1 | 290 lines | Pending |
 
@@ -22,11 +22,13 @@ This folder.
 
 Design: Decision 2, Decision 3, Decision 4 and "Audit". No endpoint yet.
 
-- `ResourceRequestValidator.validateTermination(TerminationRequest, LocalDate hireDate)`: runs the existing
-  `checkTermination` and returns the id of the Baja status; every problem in one `ValidationException`.
+- `ResourceRequestValidator.validateTermination(TerminateResourceCommand, LocalDate hireDate)`: requires the
+  version, runs the existing `checkTermination` and returns the id of the Baja status; every problem in one
+  `ValidationException`.
 - `ResourceUpdateService.terminate(TerminateResourceCommand)`: 404, version check (409
   `CONCURRENT_MODIFICATION`), already on Baja (409 `RESOURCE_TERMINATED`), validation, status and
   termination written, `ResourceFields.leaveProject`, save, refresh, audit with the actor, response.
+  The save, audit and response steps of `update` move to a private `saveAndAudit` that both use.
 - `TerminateResourceCommand` record.
 - `ErrorCode.RESOURCE_TERMINATED` (409) and its Spanish `title` and `detail` in `messages.properties`.
 - Tests:

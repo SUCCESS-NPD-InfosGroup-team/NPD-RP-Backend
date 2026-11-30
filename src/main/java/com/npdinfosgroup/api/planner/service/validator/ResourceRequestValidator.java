@@ -12,6 +12,7 @@ import java.util.Optional;
 import com.npdinfosgroup.api.planner.dto.request.AssignmentRequest;
 import com.npdinfosgroup.api.planner.dto.request.RegisterResourceRequest;
 import com.npdinfosgroup.api.planner.dto.request.ResourceForm;
+import com.npdinfosgroup.api.planner.dto.request.TerminateResourceCommand;
 import com.npdinfosgroup.api.planner.dto.request.TerminationRequest;
 import com.npdinfosgroup.api.planner.dto.request.UpdateResourceRequest;
 import com.npdinfosgroup.api.planner.persistence.entity.Catalog;
@@ -130,6 +131,30 @@ public class ResourceRequestValidator {
 	 */
 	public short validateUpdate(long id, UpdateResourceRequest request, Long currentLeaderId, Short currentReasonId) {
 		return validate(request, id, currentLeaderId, currentReasonId);
+	}
+
+	/**
+	 * Validates a departure registered from the resource detail, with the termination rules of an edit
+	 * to Baja: date and reason required, the date not before the hire date and an active reason. The
+	 * reason "Cambio de rol" is never accepted here, since only a user's role change gives it.
+	 *
+	 * @param command the version that was read, the termination date and reason
+	 * @param hireDate the resource's hire date, or {@code null} if it has none
+	 * @return the id of the Baja status
+	 * @throws ValidationException with every invalid field, when there is at least one
+	 */
+	public short validateTermination(TerminateResourceCommand command, LocalDate hireDate) {
+		List<FieldProblem> problems = new ArrayList<>();
+		// Without the version the service cannot tell whether someone saved the record after it was read
+		if (command.version() == null) {
+			problems.add(FieldProblem.of("version", FieldErrorCode.REQUIRED));
+		}
+		checkTermination(new TerminationRequest(command.terminationDate(), command.reasonId()), hireDate, false,
+				problems);
+		if (!problems.isEmpty()) {
+			throw new ValidationException(MESSAGE_SCOPE, inFormOrder(problems));
+		}
+		return catalogs.findStatusId(TERMINATED).orElseThrow();
 	}
 
 	/**
