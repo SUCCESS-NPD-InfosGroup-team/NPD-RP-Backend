@@ -16,7 +16,7 @@ public record ResourceResponse(long id, String employeeNumber, String name, Stri
 		CodeLabel status,
 		@Schema(description = "Marcado como líder NPD: se puede elegir en «Líder NPD»") boolean npdLead,
 		@Schema(description = "Colaboradores que lo tienen como líder NPD, sin contar los de Baja", example = "6") long collaborators,
-		@Schema(description = "Calculada: ASIGNADO, PENDIENTE_CONFIRMACION o SIN_PROYECTO") CodeLabel situation,
+		@Schema(description = "Calculada: ASIGNADO, PENDIENTE_CONFIRMACION, SIN_PROYECTO o LIDER_NPD (líder NPD sin proyecto)") CodeLabel situation,
 		@Schema(description = "null = Sin proyecto") AssignmentResponse assignment,
 		@Schema(description = "Solo con Estado = BAJA") TerminationResponse termination,
 		@Schema(description = "Campos con un valor «No especificado» importado que hay que corregir") List<String> fieldsToFix,

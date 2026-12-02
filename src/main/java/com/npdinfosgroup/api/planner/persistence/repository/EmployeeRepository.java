@@ -146,12 +146,12 @@ public interface EmployeeRepository extends JpaRepository<Employee, Long>, Emplo
 
 	/**
 	 * How many employees with a status have no project, for the «Colaboradores sin proyecto» KPI of
-	 * the Projects module.
+	 * the Projects module. NPD leads are not collaborators «Sin proyecto» (SCRUM-242).
 	 *
 	 * @param statusCode status code of the employees counted (Activo)
 	 * @return the number of employees
 	 */
-	@Query("SELECT count(e) FROM Employee e WHERE e.projectId IS NULL AND e.status.code = :statusCode")
+	@Query("SELECT count(e) FROM Employee e WHERE e.projectId IS NULL AND e.isNpdLead = false AND e.status.code = :statusCode")
 	long countWithoutProject(@Param("statusCode") String statusCode);
 
 	/**

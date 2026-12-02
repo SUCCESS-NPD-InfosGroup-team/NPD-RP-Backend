@@ -84,6 +84,9 @@ public class RosterEntry {
 	@Column(name = "roster_group")
 	private Integer rosterGroup;
 
+	@Column(name = "is_npd_lead")
+	private boolean npdLead;
+
 	@Column(name = "search_text", columnDefinition = "text")
 	private String searchText;
 
