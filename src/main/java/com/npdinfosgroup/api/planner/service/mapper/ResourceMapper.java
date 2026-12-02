@@ -74,7 +74,7 @@ public class ResourceMapper {
 				idName(employee.getBusinessUnit()), idName(employee.getWorkModality()), idName(employee.getGender()),
 				idName(employee.getTalentReview()), employee.getHireDate(), employee.isOnProbation(),
 				employee.getProbationEndDate(), employee.getVacationMonth(),
-				new CodeLabel(employee.getStatus().getCode(), employee.getStatus().getName()),
+				new CodeLabel(employee.getStatus().getCode(), employee.getStatus().getName()), employee.isNpdLead(),
 				new CodeLabel(situation, messages.getMessage("resource.situation." + situation, null, situation, locale)),
 				assignment(employee, view == null ? null : view.getAssignmentStartDate()), termination(employee), List.copyOf(fieldsToFix), employee.getVersion(),
 				employee.getUpdatedAt(), updatedBy);
@@ -105,6 +105,9 @@ public class ResourceMapper {
 		values.put("onProbation", messages.getMessage(resource.onProbation() ? "audit.value.yes" : "audit.value.no",
 				null, LocaleContextHolder.getLocale()));
 		values.put("status", resource.status().label());
+		// Only a marked lead has the value, so marking and unmarking read as a field set and cleared
+		values.put("npdLead", resource.npdLead() ? messages.getMessage("audit.value.yes", null,
+				LocaleContextHolder.getLocale()) : null);
 		AssignmentResponse assignment = resource.assignment();
 		if (assignment != null) {
 			values.put("assignment.client", name(assignment.client()));

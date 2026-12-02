@@ -62,6 +62,12 @@ public enum ErrorCode {
 	 */
 	EMPLOYEE_NOT_LINKABLE(HttpStatus.CONFLICT),
 
+	/**
+	 * The N° de empleado or the email of a new NPD lead belongs to an employee: the {@code reason} property
+	 * says whether they are already an NPD lead, are not one, or are on Baja. Nothing was created.
+	 */
+	NPD_LEAD_EMPLOYEE_EXISTS(HttpStatus.CONFLICT),
+
 	/** The resource is already on Baja; its termination date or reason is changed by editing the resource. */
 	RESOURCE_TERMINATED(HttpStatus.CONFLICT),
 
