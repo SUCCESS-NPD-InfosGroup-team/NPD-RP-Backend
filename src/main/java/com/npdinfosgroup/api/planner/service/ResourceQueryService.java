@@ -57,7 +57,20 @@ public class ResourceQueryService {
 	@Transactional(readOnly = true)
 	public ResourceResponse get(long id) {
 		Employee employee = employees.findDetailedById(id).orElseThrow(() -> new NotFoundException(id));
-		return mapper.toResponse(employee, situationOf(id), audit.findLastActor(AUDIT_ENTITY, id).orElse(null));
+		return mapper.toResponse(employee, situationOf(id), audit.findLastActor(AUDIT_ENTITY, id).orElse(null),
+				collaboratorsOf(id));
+	}
+
+	/**
+	 * How many employees have a resource as NPD lead, Baja excluded: the people to reassign if the lead
+	 * is unmarked (SCRUM-242 HU-02 CA-12).
+	 *
+	 * @param id employee id of the lead
+	 * @return the number of collaborators
+	 */
+	@Transactional(readOnly = true)
+	public long collaboratorsOf(long id) {
+		return employees.countByLeaderIdAndStatus_CodeNot(id, ResourceRequestValidator.TERMINATED);
 	}
 
 	/**

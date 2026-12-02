@@ -52,7 +52,7 @@ public class ResourceRequestValidator {
 
 	/** Fields in form order, so the error summary reads top to bottom. */
 	private static final List<String> FORM_ORDER = List.of("employeeNumber", "name", "email", "jobTitleId",
-			"positionId", "level", "businessUnitId", "workModeId", "genderId", "talentReviewId", "hireDate", "onProbation", "status",
+			"positionId", "level", "businessUnitId", "workModeId", "genderId", "talentReviewId", "hireDate", "onProbation", "status", "npdLead",
 			"termination.date", "termination.reasonId", "assignment.projectId", "assignment.leaderId",
 			"assignment.clientRoleId", "assignment.equipmentId", "assignment.endDate", "assignment.clientContactEmail",
 			"endDate", "version");
@@ -108,30 +108,34 @@ public class ResourceRequestValidator {
 	 *         employee number is already registered
 	 */
 	public short validateNew(RegisterResourceRequest request) {
-		return validate(request, null, null, null);
+		return validate(request, null, null, new ArrayList<>());
 	}
 
 	/**
 	 * Validates the edit of a resource. The same rules as a registration apply, so imported values
 	 * that can no longer be chosen ("No especificado", an inactive project, a lead on Baja, an end
-	 * date that already passed) must be corrected before the record can be saved. The only exception
-	 * is a lead that is no longer an NPD lead: it is checked only when the lead changes, so the
-	 * collaborators of an unmarked lead can still be edited.
+	 * date that already passed, a lead that is no longer an NPD lead) must be corrected before the
+	 * record can be saved (SCRUM-242 HU-02 CA-11). Marking the record as NPD lead is not allowed on Baja.
 	 * <p>
 	 * A Baja by "Cambio de rol" (SCRUM-53 design §7) keeps its inactive reason, but cannot go back to
 	 * Activo or Licencia here: it comes back only by changing its user's role to NPD lead in Usuarios.
 	 *
 	 * @param id id of the resource being edited
 	 * @param request the resource as it should be saved
-	 * @param currentLeaderId the lead saved today, or {@code null} if it has none
 	 * @param currentReasonId the termination reason saved today, or {@code null} if it has none
+	 * @param currentNpdLead whether the record is marked as NPD lead today
 	 * @return the id of its employment status
 	 * @throws ValidationException with every invalid field, when there is at least one
 	 * @throws ApiException {@link ErrorCode#EMPLOYEE_NUMBER_TAKEN} when the only problem is that
 	 *         another resource has the employee number
 	 */
-	public short validateUpdate(long id, UpdateResourceRequest request, Long currentLeaderId, Short currentReasonId) {
-		return validate(request, id, currentLeaderId, currentReasonId);
+	public short validateUpdate(long id, UpdateResourceRequest request, Short currentReasonId, boolean currentNpdLead) {
+		List<FieldProblem> problems = new ArrayList<>();
+		// A lead already marked who goes to Baja keeps the mark (SCRUM-241 CA-07); only marking is refused
+		if (Boolean.TRUE.equals(request.npdLead()) && !currentNpdLead && isTerminated(request)) {
+			problems.add(FieldProblem.of("npdLead", FieldErrorCode.TERMINATED_NPD_LEAD));
+		}
+		return validate(request, id, currentReasonId, problems);
 	}
 
 	/**
@@ -181,12 +185,12 @@ public class ResourceRequestValidator {
 	 *
 	 * @param request the resource
 	 * @param id id of the edited resource, or {@code null} for a new one
-	 * @param currentLeaderId lead saved today, or {@code null} for a new resource or one without lead
 	 * @param currentReasonId termination reason saved today, or {@code null} for a new resource or one without
+	 * @param problems problems already found by the caller, reported with the others
 	 * @return the id of its employment status
 	 */
-	private short validate(ResourceForm request, Long id, Long currentLeaderId, Short currentReasonId) {
-		List<FieldProblem> problems = new ArrayList<>(ConstraintProblems.of(validator.validate(request), ""));
+	private short validate(ResourceForm request, Long id, Short currentReasonId, List<FieldProblem> problems) {
+		problems.addAll(ConstraintProblems.of(validator.validate(request), ""));
 		Optional<Short> statusId = checkStatus(request.status(), problems);
 		checkCatalog(problems, "jobTitleId", Catalog.JOB_TITLES, request.jobTitleId());
 		checkCatalog(problems, "positionId", Catalog.POSITIONS, request.positionId());
@@ -202,7 +206,7 @@ public class ResourceRequestValidator {
 			problems.add(FieldProblem.of("status", FieldErrorCode.ROLE_CHANGE_TERMINATION));
 		}
 		else if (request.assignment() != null) {
-			checkAssignment(request.assignment(), id, currentLeaderId, problems);
+			checkAssignment(request.assignment(), id, problems);
 		}
 		checkEmailFree(request.email(), id, problems);
 
@@ -293,8 +297,7 @@ public class ResourceRequestValidator {
 		}
 	}
 
-	private void checkAssignment(AssignmentRequest assignment, Long id, Long currentLeaderId,
-			List<FieldProblem> problems) {
+	private void checkAssignment(AssignmentRequest assignment, Long id, List<FieldProblem> problems) {
 		problems.addAll(ConstraintProblems.of(validator.validate(assignment), "assignment."));
 		if (assignment.projectId() != null) {
 			projects.findById(assignment.projectId())
@@ -306,9 +309,8 @@ public class ResourceRequestValidator {
 			problems.add(FieldProblem.of(ASSIGNMENT_LEADER, FieldErrorCode.SELF_LEADER));
 		}
 		else if (assignment.leaderId() != null) {
-			boolean leaderChanges = !assignment.leaderId().equals(currentLeaderId);
 			employees.findById(assignment.leaderId())
-				.ifPresentOrElse(leader -> checkLeader(leader, leaderChanges, problems),
+				.ifPresentOrElse(leader -> checkLeader(leader, problems),
 						() -> problems.add(FieldProblem.of(ASSIGNMENT_LEADER, FieldErrorCode.UNKNOWN_ID)));
 		}
 		checkCatalog(problems, "assignment.clientRoleId", Catalog.CLIENT_ROLES, assignment.clientRoleId());
@@ -333,14 +335,14 @@ public class ResourceRequestValidator {
 	}
 
 	/**
-	 * A lead on Baja is never valid. A lead who is not an NPD lead is rejected only when it is newly
-	 * chosen (SCRUM-241 CA-05): keeping the lead saved today is allowed.
+	 * A lead on Baja is never valid, and neither is one who is not an NPD lead, even the lead saved today
+	 * (SCRUM-242 HU-02 CA-11): the record is saved only with a current NPD lead.
 	 */
-	private static void checkLeader(Employee leader, boolean leaderChanges, List<FieldProblem> problems) {
+	private static void checkLeader(Employee leader, List<FieldProblem> problems) {
 		if (TERMINATED.equals(leader.getStatus().getCode())) {
 			problems.add(FieldProblem.of(ASSIGNMENT_LEADER, FieldErrorCode.INACTIVE_LEADER));
 		}
-		else if (leaderChanges && !leader.isNpdLead()) {
+		else if (!leader.isNpdLead()) {
 			problems.add(FieldProblem.of(ASSIGNMENT_LEADER, FieldErrorCode.NOT_NPD_LEADER));
 		}
 	}

@@ -199,8 +199,11 @@ class ResourceController {
 			auditoría, por ejemplo `assignment.project`), y no se guarda nada: hay que recargar el registro.
 			- Mismas reglas que el registro: obligatorios `name`, `positionId`, `status` (y los demás \
 			marcados en el esquema); `leaderId` solo con proyecto; el rol en el cliente es opcional.
-			- Un `leaderId` nuevo debe ser un líder NPD de `GET /api/v1/planner/resources/npd-leads` \
-			(`NOT_NPD_LEADER`); se puede guardar el líder actual aunque ya no lo sea.
+			- `leaderId` debe ser un líder NPD de `GET /api/v1/planner/resources/npd-leads` \
+			(`NOT_NPD_LEADER`), también el líder actual: si ya no está marcado hay que elegir otro. El GET \
+			lo indica con `assignment.leaderNpdLead = false`.
+			- `npdLead` marca o desmarca «Es Líder NPD» (`null` lo deja como está). Marcar a alguien de \
+			Baja da `TERMINATED_NPD_LEAD`. Desmarcar no cambia a sus colaboradores (`collaborators` del GET).
 			- `assignment.endDate` no puede haber pasado, o va `indefinite = true`.
 			- Una persona tiene un solo proyecto: otro `assignment.projectId` la mueve a ese proyecto. \
 			`assignment = null` la deja «Sin proyecto».
@@ -218,7 +221,7 @@ class ResourceController {
 	@ApiResponse(responseCode = "400", description = """
 			Uno o más campos inválidos (`VALIDATION_FAILED`, detalle en `errors`;
 			el líder puede dar `SELF_LEADER`, `UNKNOWN_ID`, `INACTIVE_LEADER` o `NOT_NPD_LEADER`; \
-			`status`, `ROLE_CHANGE_TERMINATION`)""",
+			`status`, `ROLE_CHANGE_TERMINATION`; `npdLead`, `TERMINATED_NPD_LEAD`)""",
 			content = @Content(mediaType = PROBLEM_JSON, schema = @Schema(implementation = ProblemDetail.class)))
 	@ApiResponse(responseCode = "401", description = "Sin token o token inválido (`UNAUTHORIZED`)",
 			content = @Content(mediaType = PROBLEM_JSON, schema = @Schema(implementation = ProblemDetail.class)))

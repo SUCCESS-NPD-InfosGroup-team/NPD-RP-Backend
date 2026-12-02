@@ -241,7 +241,7 @@ public class MemberAssignmentValidator {
 					equipmentId != null ? equipmentId : employee.getEquipmentProviderId(), endDate, indefinite));
 		}
 
-		/** The member's lead, with the rules of "Editar recurso"; a new lead must be an NPD lead (SCRUM-241). */
+		/** The member's lead, with the rules of "Editar recurso": always an NPD lead (SCRUM-242 HU-02 CA-11). */
 		private Long leader(MemberAssignment member, Employee employee, Map<String, Object> row) {
 			boolean own = member.leaderId() != null;
 			Long leaderId = own ? member.leaderId() : defaults.leaderId();
@@ -253,7 +253,7 @@ public class MemberAssignmentValidator {
 			FieldErrorCode code = leader == null ? FieldErrorCode.UNKNOWN_ID
 					: leader.getStatusId() == terminated ? FieldErrorCode.INACTIVE_LEADER
 					: leaderId.equals(employee.getId()) ? FieldErrorCode.SELF_LEADER
-					: !leaderId.equals(employee.getLeaderId()) && !leader.isNpdLead() ? FieldErrorCode.NOT_NPD_LEADER : null;
+					: !leader.isNpdLead() ? FieldErrorCode.NOT_NPD_LEADER : null;
 			if (code == FieldErrorCode.SELF_LEADER || own) {
 				addIf(code, LEADER, row);
 			}

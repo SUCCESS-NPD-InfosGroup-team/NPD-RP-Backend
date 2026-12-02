@@ -86,7 +86,7 @@ class ResourceUpdateServiceTerminationTest {
 	void putsTheResourceOnBajaAndOutOfItsProject() {
 		ResourceResponse response = mock();
 		when(audit.recordChanges(eq("employee"), eq(7L), any(), any(), eq("mperez"))).thenReturn(9);
-		when(mapper.toResponse(eq(employee), any(), eq("mperez"))).thenReturn(response);
+		when(mapper.toResponse(eq(employee), any(), eq("mperez"), anyLong())).thenReturn(response);
 
 		assertThat(service.terminate(command)).isSameAs(response);
 

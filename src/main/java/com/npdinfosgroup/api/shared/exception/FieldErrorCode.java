@@ -46,6 +46,9 @@ public enum FieldErrorCode {
 
 	NOT_NPD_LEADER,
 
+	/** An employee on Baja cannot be marked as NPD lead. */
+	TERMINATED_NPD_LEAD,
+
 	/** The date has already passed. */
 	DATE_IN_PAST,
 
