@@ -5,9 +5,9 @@ How: [design.md](design.md).
 
 | # | Branch | Depends on | Estimate | Status |
 |---|--------|------------|----------|--------|
-| 0 | `docs/SCRUM-213-extend-end-date-spec` | — | 320 lines | Pending |
-| 1 | `feature/SCRUM-213-extension-service` | PR 0 | 330 lines | Pending |
-| 2 | `feature/SCRUM-213-extension-endpoint` | PR 1 | 280 lines | Pending |
+| 0 | `docs/SCRUM-213-extend-end-date-spec` | — | 320 lines | Merged ([#124](https://github.com/SUCCESS-NPD-InfosGroup-team/NPD-RP-Backend/pull/124)) |
+| 1 | `feature/SCRUM-213-extension-service` | PR 0 | 358 lines | Merged ([#125](https://github.com/SUCCESS-NPD-InfosGroup-team/NPD-RP-Backend/pull/125)) |
+| 2 | `feature/SCRUM-213-extension-endpoint` | PR 1 | 333 lines | In review |
 
 The frontend (SCRUM-227) works against the contract of `design.md` until PR 2 is merged.
 
@@ -50,6 +50,9 @@ Design: contract, "Security".
   OpenAPI description (summary, body, `200` and the `400`, `401`, `403`, `404`, `409` and `503` in
   ProblemDetails).
 - `ExtendEndDateRequest` record (`version`, `endDate`, `indefinite`).
+- Fix of PR 1 found by the integration test: the pending check uses
+  `ResourceQueryService.isPendingConfirmation` (an `exists` query) instead of `situationOf`, so the
+  response reads the new situation (design, Decision 2).
 - `SecurityConfig`: the route only for the Operations administrator, next to `/termination`.
 - Tests (`@SpringBootTest` with `TestcontainersConfiguration`, random port), new
   `ResourceExtensionControllerTest`:

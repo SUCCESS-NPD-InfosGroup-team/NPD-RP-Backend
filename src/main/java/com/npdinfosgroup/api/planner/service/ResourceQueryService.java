@@ -85,4 +85,16 @@ public class ResourceQueryService {
 		return situations.findById(id).orElseThrow();
 	}
 
+	/**
+	 * Whether {@code resource_v} calls a resource Pendiente de confirmación. It only asks the database
+	 * and loads no row, so a later {@link #situationOf(long)} in the same transaction reads the view
+	 * again instead of a copy kept from before a change.
+	 *
+	 * @param id employee id
+	 * @return {@code true} if its situation is Pendiente de confirmación
+	 */
+	boolean isPendingConfirmation(long id) {
+		return situations.existsByEmployeeIdAndSituation(id, ProjectTeamService.PENDING_CONFIRMATION);
+	}
+
 }

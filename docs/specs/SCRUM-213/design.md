@@ -34,8 +34,13 @@ The service must reject anyone who is not Pendiente de confirmación (spec, CA-0
 
 - **A. Recompute it in Java** (`status ≠ BAJA`, project set, `projectEndDate` before `LocalDate.now(clock)`).
   A second copy of the rule that the view already has, which could drift from it.
-- **B. Read `ResourceSituation` (chosen)** with the existing `ResourceQueryService.situationOf(id)`: the
-  same `assignment_situation` the detail showed as the badge and the warning. One rule, in one place.
+- **B. Ask `resource_v` (chosen)** with `ResourceQueryService.isPendingConfirmation(id)`, a derived
+  `existsByEmployeeIdAndSituation` of `ResourceSituationRepository`: the same `assignment_situation` the
+  detail showed as the badge and the warning. One rule, in one place.
+
+  It is an `exists` query and not `situationOf(id)` because `findById` keeps the row in the persistence
+  context: the `situationOf` of the response, in the same transaction, would return that copy from before
+  the write and still say `PENDIENTE_CONFIRMACION` (found by the integration test of PR 2).
 
 Anything other than `PENDIENTE_CONFIRMACION` (`ASIGNADO`, `SIN_PROYECTO`) is a `409` (Decision 4).
 
@@ -91,7 +96,7 @@ Flow of `extendEndDate(ExtendEndDateCommand command)`, in one `@Transactional`:
 1. Load with `findDetailedById`; missing → `404 NOT_FOUND`.
 2. `version` sent ≠ current → `409 CONCURRENT_MODIFICATION` (same body as the edit). Checked first, as in
    `terminate`: a person extended by someone else meanwhile reports the concurrent change.
-3. On Baja, or `queries.situationOf(id)` is not `PENDIENTE_CONFIRMACION` → `409 NOT_PENDING_CONFIRMATION`.
+3. On Baja, or `queries.isPendingConfirmation(id)` is false → `409 NOT_PENDING_CONFIRMATION`.
 4. `validator.validateExtension(command)` → `400 VALIDATION_FAILED` with every problem.
 5. Snapshot `mapper.auditValues`, `employee.setProjectEndDate(indefinite ? null : endDate)`.
 6. `saveAndAudit(employee, before, actor)`: save, refresh, audit, response. The refresh and
