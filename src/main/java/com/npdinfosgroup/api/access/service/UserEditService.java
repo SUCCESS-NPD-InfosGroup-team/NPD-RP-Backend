@@ -18,7 +18,6 @@ import com.npdinfosgroup.api.access.persistence.repository.AppUserRepository;
 import com.npdinfosgroup.api.access.service.validator.CreateUserRequestValidator;
 import com.npdinfosgroup.api.access.service.validator.UpdateUserRequestValidator;
 import com.npdinfosgroup.api.history.service.AuditService;
-import com.npdinfosgroup.api.planner.dto.request.NewNpdLeadCommand;
 import com.npdinfosgroup.api.planner.service.NpdLeadEmployeeService;
 import com.npdinfosgroup.api.shared.exception.ApiException;
 import com.npdinfosgroup.api.shared.exception.ErrorCode;
@@ -41,9 +40,10 @@ import org.springframework.transaction.support.TransactionOperations;
  * Keycloak, and if anything fails after Keycloak was changed, the old name and role are put back there.
  * A role change closes the user's sessions, so the new role applies from their next request (CA-01).
  * <p>
- * An NPD lead user has an employee record in {@code planner}, changed in the same transaction through
- * {@link NpdLeadEmployeeService}: registered or back to Activo when the role changes to NPD lead, on Baja
- * when it changes from it, and renamed with the user.
+ * NPD leads do not use the platform (SCRUM-242, decision T-21): nobody can be changed to the NPD lead
+ * role. An NPD lead user created before keeps working: renamed with their employee record, through
+ * {@link NpdLeadEmployeeService} in the same transaction, or changed to another role, which unlinks the
+ * record and leaves it as it is.
  */
 @Service
 public class UserEditService {
@@ -80,7 +80,7 @@ public class UserEditService {
 	 * @param audit records the changed fields
 	 * @param transactions runs the save and the audit in one transaction
 	 * @param queries builds the response
-	 * @param npdLeads registers and changes the employee record of NPD leads
+	 * @param npdLeads renames the employee record of an NPD lead user
 	 */
 	UserEditService(UpdateUserRequestValidator validator, AppUserRepository users, KeycloakAdminClient keycloak,
 			AuditService audit, TransactionOperations transactions, UserQueryService queries,
@@ -103,8 +103,7 @@ public class UserEditService {
 	 * @throws NotFoundException if the user does not exist
 	 * @throws ValidationException with every invalid field; nothing changes
 	 * @throws ApiException {@link ErrorCode#CONCURRENT_MODIFICATION} if someone saved the user after the
-	 *         version that was read, {@link ErrorCode#NPD_LEAD_WITHOUT_EMPLOYEE} for an NPD lead without
-	 *         employee record (CA-13), or {@link ErrorCode#LAST_OPERATIONS_ADMINISTRATOR} if no active
+	 *         version that was read, or {@link ErrorCode#LAST_OPERATIONS_ADMINISTRATOR} if no active
 	 *         Operations administrator would remain (CA-04); nothing changes
 	 * @throws IdentityProviderUnavailableException if Keycloak cannot be reached; nothing is left changed
 	 */
@@ -116,12 +115,9 @@ public class UserEditService {
 		if (request.version() != null && !request.version().equals(user.getVersion())) {
 			throw concurrentModification(user);
 		}
-		NewLead newLead = validate(request, user, command.actor());
+		validate(request, user);
 		Role role = Role.ofRealmName(request.role()).orElseThrow();
 		String fullName = request.fullName().strip();
-		if (NPD_LEADER.equals(user.getRole()) && user.getEmployeeId() == null) {
-			throw new ApiException(ErrorCode.NPD_LEAD_WITHOUT_EMPLOYEE, List.of(user.getEmail()), Map.of());
-		}
 		boolean renames = !fullName.equals(user.getFullName());
 		boolean changesRole = !role.realmName().equals(user.getRole());
 		if (!renames && !changesRole) {
@@ -145,7 +141,7 @@ public class UserEditService {
 				keycloak.logout(edit.keycloakId);
 			}
 			UserResponse response = transactions
-				.execute(status -> save(new Change(id, request.version(), fullName, role, demotesAdministrator, newLead,
+				.execute(status -> save(new Change(id, request.version(), fullName, role, demotesAdministrator,
 						command.actor())));
 			log.info("User {} updated", id);
 			return response;
@@ -157,12 +153,11 @@ public class UserEditService {
 	}
 
 	/**
-	 * Every invalid field of the request together: the user's and, when the role changes to NPD lead
-	 * for a user without employee record, the employee data it needs (CA-10).
-	 *
-	 * @return the employee record to register, or {@code null} if none is
+	 * Every invalid field of the request together. Nobody becomes an NPD lead user (SCRUM-242 CA-U1): the
+	 * change to {@code npd-leader} is refused as when creating a user, while an NPD lead user created
+	 * before can keep the role.
 	 */
-	private NewLead validate(UpdateUserRequest request, AppUser user, String actor) {
+	private void validate(UpdateUserRequest request, AppUser user) {
 		List<FieldProblem> problems = new ArrayList<>();
 		try {
 			validator.validate(request);
@@ -170,25 +165,12 @@ public class UserEditService {
 		catch (ValidationException ex) {
 			problems.addAll(ex.getProblems());
 		}
-		NewLead newLead = null;
-		boolean registersLead = NPD_LEADER.equals(request.role()) && !NPD_LEADER.equals(user.getRole())
-				&& user.getEmployeeId() == null;
-		if (registersLead && request.employee() == null) {
-			problems.add(FieldProblem.of("employee", FieldErrorCode.REQUIRED));
-		}
-		else if (registersLead) {
-			String fullName = request.fullName() == null ? null : request.fullName().strip();
-			newLead = new NewLead(new NewNpdLeadCommand(request.employee(), fullName, user.getEmail(), actor));
-			// The record's name is the user's, whose errors are already reported as fullName
-			npdLeads.problemsOf(newLead.register())
-				.stream()
-				.filter(problem -> !"employee.name".equals(problem.field()))
-				.forEach(problems::add);
+		if (NPD_LEADER.equals(request.role()) && !NPD_LEADER.equals(user.getRole())) {
+			problems.add(FieldProblem.of("role", FieldErrorCode.ROLE_NOT_ASSIGNABLE));
 		}
 		if (!problems.isEmpty()) {
 			throw new ValidationException(CreateUserRequestValidator.MESSAGE_SCOPE, problems);
 		}
-		return newLead;
 	}
 
 	/**
@@ -225,26 +207,19 @@ public class UserEditService {
 	}
 
 	/**
-	 * The employee side of the edit (design §6, "What happens by case"): a new NPD lead gets their record
-	 * (CA-10), a former one goes back to Activo (CA-10), one leaving the role goes on Baja (CA-11), and a
-	 * linked record gets the new name (HU-11 CA-04).
+	 * The employee record of an NPD lead user (SCRUM-242 CA-U2, CA-U3): leaving the role unlinks it and
+	 * leaves it as it is (status and NPD lead mark), so the collaborators keep their lead; keeping the role
+	 * gives it the new name (HU-11 CA-04).
 	 */
 	private void changeEmployee(AppUser user, Change change) {
-		boolean wasLead = NPD_LEADER.equals(user.getRole());
-		boolean isLead = change.role() == Role.NPD_LEADER;
 		Long employeeId = user.getEmployeeId();
-		if (isLead && !wasLead && employeeId == null) {
-			// Registered with the new name already
-			user.setEmployeeId(npdLeads.register(change.newLead().register()));
+		if (employeeId == null) {
 			return;
 		}
-		if (isLead && !wasLead) {
-			npdLeads.returnToRole(employeeId, change.actor());
+		if (change.role() != Role.NPD_LEADER) {
+			user.setEmployeeId(null);
 		}
-		else if (wasLead && !isLead) {
-			npdLeads.leaveRole(employeeId, change.actor());
-		}
-		if (employeeId != null && !change.fullName().equals(user.getFullName())) {
+		else if (!change.fullName().equals(user.getFullName())) {
 			npdLeads.rename(employeeId, change.fullName(), change.actor());
 		}
 	}
@@ -294,11 +269,7 @@ public class UserEditService {
 
 	/** What the transaction saves. */
 	private record Change(long id, Integer version, String fullName, Role role, boolean demotesAdministrator,
-			NewLead newLead, String actor) {
-	}
-
-	/** The employee record of a new NPD lead, to register. */
-	private record NewLead(NewNpdLeadCommand register) {
+			String actor) {
 	}
 
 	/** What was there before the edit and what Keycloak already changed, to undo it. */

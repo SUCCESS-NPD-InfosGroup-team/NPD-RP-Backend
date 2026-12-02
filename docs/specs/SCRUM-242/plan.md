@@ -10,8 +10,8 @@ frontend working. What and why: [spec.md](spec.md). How: [design.md](design.md).
 | 2 | `feature/SCRUM-242-register-npd-lead` | `POST /resources/npd-leads`, `ResourceResponse.npdLead` and the audited mark (decisions 1, 2, audit of 3). | ~350 | PR 1 | Merged ([#128](https://github.com/SUCCESS-NPD-InfosGroup-team/NPD-RP-Backend/pull/128)) |
 | 3 | `feature/SCRUM-242-mark-npd-lead` | Write the mark, collaborators, `leaderNpdLead`, `NOT_NPD_LEADER` always (decisions 3, 4). | ~350 | PR 2 | In review ([#129](https://github.com/SUCCESS-NPD-InfosGroup-team/NPD-RP-Backend/pull/129)) |
 | 4 | `feature/SCRUM-242-npd-lead-situation` | V15 with the situation `LIDER_NPD`, its roster group and the "Sin proyecto" counts, row `npdLead` (decision 5). | ~300 | PR 3 | In review ([#130](https://github.com/SUCCESS-NPD-InfosGroup-team/NPD-RP-Backend/pull/130)) |
-| 5a | `feature/SCRUM-242-usuarios-no-link` | User edit no longer links an existing employee (`linkEmployeeId`, `EXISTING_NPD_LEAD_EMPLOYEE`), with that code and its tests (decision 6). | ~300 | PR 4 | In progress |
-| 5b | `feature/SCRUM-242-usuarios-npd-lead` | Nobody changes to `npd-leader`; leaving it unlinks the record without Baja (decision 6, CA-U1 to CA-U3). | ~300 | PR 5a | Pending |
+| 5a | `feature/SCRUM-242-usuarios-no-link` | User edit no longer links an existing employee (`linkEmployeeId`, `EXISTING_NPD_LEAD_EMPLOYEE`), with that code and its tests (decision 6). | ~300 | PR 4 | In review ([#131](https://github.com/SUCCESS-NPD-InfosGroup-team/NPD-RP-Backend/pull/131)) |
+| 5b | `feature/SCRUM-242-usuarios-npd-lead` | Nobody changes to `npd-leader`; leaving it unlinks the record without Baja (decision 6, CA-U1 to CA-U3). | ~300 | PR 5a | In progress |
 | 5c | `feature/SCRUM-242-npd-lead-dead-code` | Removal of the registration code left unused by PR 5b. | ~300 | PR 5b | Pending |
 | 6 | `feature/SCRUM-242-role-change-baja` | A Baja by "Cambio de rol" can come back in Recursos (CA-U4). | ~100 | PR 5c | Pending |
 
