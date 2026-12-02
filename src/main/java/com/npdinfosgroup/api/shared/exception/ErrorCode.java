@@ -65,6 +65,12 @@ public enum ErrorCode {
 	/** The resource is already on Baja; its termination date or reason is changed by editing the resource. */
 	RESOURCE_TERMINATED(HttpStatus.CONFLICT),
 
+	/**
+	 * The resource is not Pendiente de confirmación (its end date has not passed, it has no end date or
+	 * project, or it is on Baja); its end date is changed by editing the resource.
+	 */
+	NOT_PENDING_CONFIRMATION(HttpStatus.CONFLICT),
+
 	/** The database could not be reached; nothing was saved and the request can be retried. */
 	SERVICE_UNAVAILABLE(HttpStatus.SERVICE_UNAVAILABLE),
 

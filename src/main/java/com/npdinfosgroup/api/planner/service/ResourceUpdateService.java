@@ -5,6 +5,7 @@ import java.util.List;
 import java.util.Map;
 
 import com.npdinfosgroup.api.history.service.AuditService;
+import com.npdinfosgroup.api.planner.dto.request.ExtendEndDateCommand;
 import com.npdinfosgroup.api.planner.dto.request.TerminateResourceCommand;
 import com.npdinfosgroup.api.planner.dto.request.UpdateResourceCommand;
 import com.npdinfosgroup.api.planner.dto.request.UpdateResourceRequest;
@@ -25,8 +26,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Edits the record of a resource (HU-02), or only registers its departure (HU-09), and audits every
- * field that changed.
+ * Edits the record of a resource (HU-02), or only registers its departure (HU-09) or extends its expired
+ * end date (HU-12), and audits every field that changed.
  * <p>
  * The edit replaces the whole record with the one the form sends. It is saved only if nobody saved the
  * record after the user read it (its {@code version}), so two people editing at once never overwrite
@@ -129,6 +130,40 @@ public class ResourceUpdateService {
 		employee.setTerminationDate(command.terminationDate());
 		employee.setTerminationReasonId(command.reasonId());
 		ResourceFields.leaveProject(employee);
+		return saveAndAudit(employee, before, command.actor());
+	}
+
+	/**
+	 * Extends the end date of a resource Pendiente de confirmación from its detail (HU-12): only its
+	 * project end date changes, to a new date or "Indefinido", so it is Asignado again.
+	 * <p>
+	 * Whether it is pending comes from {@code resource_v}, the same situation the detail showed. A
+	 * resource on Baja is rejected too, even if an imported record kept its project and a past date.
+	 *
+	 * @param command the resource id, the version that was read, the new end date or "Indefinido", and
+	 *        who extends it
+	 * @return the saved record, with its new version and situation
+	 * @throws NotFoundException if the resource does not exist
+	 * @throws ApiException {@link ErrorCode#CONCURRENT_MODIFICATION} if someone saved the record after
+	 *         the version that was read, or {@link ErrorCode#NOT_PENDING_CONFIRMATION} if it is not
+	 *         Pendiente de confirmación
+	 * @throws ValidationException with every invalid field
+	 */
+	@Transactional
+	public ResourceResponse extendEndDate(ExtendEndDateCommand command) {
+		long id = command.id();
+		Employee employee = employees.findDetailedById(id).orElseThrow(() -> new NotFoundException(id));
+		// Checked first: a resource extended by someone else meanwhile is a concurrent change
+		if (command.version() != null && !command.version().equals(employee.getVersion())) {
+			throw concurrentModification(employee);
+		}
+		if (ResourceRequestValidator.TERMINATED.equals(employee.getStatus().getCode())
+				|| !ProjectTeamService.PENDING_CONFIRMATION.equals(queries.situationOf(id).getSituation())) {
+			throw new ApiException(ErrorCode.NOT_PENDING_CONFIRMATION, List.of(), Map.of());
+		}
+		validator.validateExtension(command);
+		Map<String, String> before = mapper.auditValues(employee);
+		employee.setProjectEndDate(command.indefinite() ? null : command.endDate());
 		return saveAndAudit(employee, before, command.actor());
 	}
 

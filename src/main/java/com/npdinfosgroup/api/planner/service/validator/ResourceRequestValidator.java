@@ -10,6 +10,7 @@ import java.util.Map;
 import java.util.Optional;
 
 import com.npdinfosgroup.api.planner.dto.request.AssignmentRequest;
+import com.npdinfosgroup.api.planner.dto.request.ExtendEndDateCommand;
 import com.npdinfosgroup.api.planner.dto.request.RegisterResourceRequest;
 import com.npdinfosgroup.api.planner.dto.request.ResourceForm;
 import com.npdinfosgroup.api.planner.dto.request.TerminateResourceCommand;
@@ -54,7 +55,7 @@ public class ResourceRequestValidator {
 			"positionId", "level", "businessUnitId", "workModeId", "genderId", "talentReviewId", "hireDate", "onProbation", "status",
 			"termination.date", "termination.reasonId", "assignment.projectId", "assignment.leaderId",
 			"assignment.clientRoleId", "assignment.equipmentId", "assignment.endDate", "assignment.clientContactEmail",
-			"version");
+			"endDate", "version");
 
 	/** Scope of the field messages of this form ({@code validation.resource.<field>.<CODE>}). */
 	public static final String MESSAGE_SCOPE = "resource";
@@ -155,6 +156,24 @@ public class ResourceRequestValidator {
 			throw new ValidationException(MESSAGE_SCOPE, inFormOrder(problems));
 		}
 		return catalogs.findStatusId(TERMINATED).orElseThrow();
+	}
+
+	/**
+	 * Validates the new end date of a resource Pendiente de confirmación, with the end date rule of the
+	 * edit form: a date not before today or "Indefinido", one of the two.
+	 *
+	 * @param command the version that was read and the new end date or "Indefinido"
+	 * @throws ValidationException with every invalid field, when there is at least one
+	 */
+	public void validateExtension(ExtendEndDateCommand command) {
+		List<FieldProblem> problems = new ArrayList<>();
+		if (command.version() == null) {
+			problems.add(FieldProblem.of("version", FieldErrorCode.REQUIRED));
+		}
+		checkEndDate("endDate", command.endDate(), command.indefinite(), problems);
+		if (!problems.isEmpty()) {
+			throw new ValidationException(MESSAGE_SCOPE, inFormOrder(problems));
+		}
 	}
 
 	/**
@@ -294,14 +313,22 @@ public class ResourceRequestValidator {
 		}
 		checkCatalog(problems, "assignment.clientRoleId", Catalog.CLIENT_ROLES, assignment.clientRoleId());
 		checkCatalog(problems, "assignment.equipmentId", Catalog.EQUIPMENT, assignment.equipmentId());
-		if (assignment.isIndefinite() && assignment.endDate() != null) {
-			problems.add(FieldProblem.of(ASSIGNMENT_END_DATE, FieldErrorCode.CONFLICTING_VALUES));
+		checkEndDate(ASSIGNMENT_END_DATE, assignment.endDate(), assignment.isIndefinite(), problems);
+	}
+
+	/**
+	 * An end date in the project: a date or "Indefinido", never both nor neither, and the date not before
+	 * today. Shared by the edit form and the extension of an expired date, so both accept the same dates.
+	 */
+	private void checkEndDate(String field, LocalDate endDate, boolean indefinite, List<FieldProblem> problems) {
+		if (indefinite && endDate != null) {
+			problems.add(FieldProblem.of(field, FieldErrorCode.CONFLICTING_VALUES));
 		}
-		else if (!assignment.isIndefinite() && assignment.endDate() == null) {
-			problems.add(FieldProblem.of(ASSIGNMENT_END_DATE, FieldErrorCode.REQUIRED));
+		else if (!indefinite && endDate == null) {
+			problems.add(FieldProblem.of(field, FieldErrorCode.REQUIRED));
 		}
-		else if (assignment.endDate() != null && assignment.endDate().isBefore(LocalDate.now(clock))) {
-			problems.add(FieldProblem.of(ASSIGNMENT_END_DATE, FieldErrorCode.DATE_IN_PAST));
+		else if (endDate != null && endDate.isBefore(LocalDate.now(clock))) {
+			problems.add(FieldProblem.of(field, FieldErrorCode.DATE_IN_PAST));
 		}
 	}
 
