@@ -6,7 +6,7 @@ How: [design.md](design.md).
 | # | Branch | Depends on | Estimate | Status |
 |---|--------|------------|----------|--------|
 | 0 | `docs/SCRUM-220-termination-spec` | — | 277 lines | Merged ([#121](https://github.com/SUCCESS-NPD-InfosGroup-team/NPD-RP-Backend/pull/121)) |
-| 1 | `feature/SCRUM-220-termination-service` | PR 0 | 270 lines | Pending |
+| 1 | `feature/SCRUM-220-termination-service` | PR 0 | 367 lines | Merged ([#122](https://github.com/SUCCESS-NPD-InfosGroup-team/NPD-RP-Backend/pull/122)) |
 | 2 | `feature/SCRUM-220-termination-endpoint` | PR 1 | 290 lines | Pending |
 
 The frontend works against the contract of `design.md` until PR 2 is merged.
