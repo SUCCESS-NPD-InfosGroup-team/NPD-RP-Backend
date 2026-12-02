@@ -202,9 +202,6 @@ public class ResourceRequestValidator {
 		if (isTerminated(request)) {
 			checkTermination(request.termination(), request.hireDate(), leftByRoleChange, problems);
 		}
-		else if (leftByRoleChange && statusId.isPresent()) {
-			problems.add(FieldProblem.of("status", FieldErrorCode.ROLE_CHANGE_TERMINATION));
-		}
 		else if (request.assignment() != null) {
 			checkAssignment(request.assignment(), id, problems);
 		}

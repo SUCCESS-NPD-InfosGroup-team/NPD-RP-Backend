@@ -385,8 +385,9 @@ class ResourceUpdateControllerTest {
 	}
 
 	/**
-	 * SCRUM-53 design §7: a Baja by "Cambio de rol" can be edited keeping that reason, but cannot go back to
-	 * Activo here; nobody can choose the reason by hand, neither on an edit nor on a registration.
+	 * SCRUM-53 design §7: a Baja by "Cambio de rol" can be edited keeping that reason, and goes back to
+	 * Activo as any other Baja (SCRUM-242 CA-U4); nobody can choose the reason by hand, neither on an edit
+	 * nor on a registration.
 	 */
 	@Test
 	void guardsTheBajaByRoleChange() {
@@ -405,13 +406,13 @@ class ResourceUpdateControllerTest {
 
 		request = currentRecord();
 		request.put("assignment", null);
+		request.put("status", "ACTIVO");
+		request.put("termination", null);
 		put(ADMIN, resourceId, request).expectStatus()
-			.isBadRequest()
+			.isOk()
 			.expectBody()
-			.jsonPath("$.errors[*].field").isEqualTo(List.of("status"))
-			.jsonPath("$.errors[0].code").isEqualTo("ROLE_CHANGE_TERMINATION")
-			.jsonPath("$.errors[0].message").isEqualTo(
-					"Está de Baja por cambio de rol: vuelve a Activo al cambiar su rol a líder NPD en Usuarios.");
+			.jsonPath("$.status.code").isEqualTo("ACTIVO")
+			.jsonPath("$.termination").doesNotExist();
 
 		Map<String, Object> other = recordOf(leaderId);
 		other.put("status", "BAJA");
