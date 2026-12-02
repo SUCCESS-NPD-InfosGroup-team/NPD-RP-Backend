@@ -19,4 +19,13 @@ public interface ResourceSituationRepository extends Repository<ResourceSituatio
 	 */
 	Optional<ResourceSituation> findById(Long employeeId);
 
+	/**
+	 * Whether a resource has a situation, without loading its row.
+	 *
+	 * @param employeeId employee id
+	 * @param situation situation code, for example {@code PENDIENTE_CONFIRMACION}
+	 * @return {@code true} if the resource exists and has that situation
+	 */
+	boolean existsByEmployeeIdAndSituation(Long employeeId, String situation);
+
 }

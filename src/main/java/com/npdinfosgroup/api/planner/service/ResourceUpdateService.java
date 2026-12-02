@@ -158,7 +158,7 @@ public class ResourceUpdateService {
 			throw concurrentModification(employee);
 		}
 		if (ResourceRequestValidator.TERMINATED.equals(employee.getStatus().getCode())
-				|| !ProjectTeamService.PENDING_CONFIRMATION.equals(queries.situationOf(id).getSituation())) {
+				|| !queries.isPendingConfirmation(id)) {
 			throw new ApiException(ErrorCode.NOT_PENDING_CONFIRMATION, List.of(), Map.of());
 		}
 		validator.validateExtension(command);

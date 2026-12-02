@@ -2,6 +2,8 @@ package com.npdinfosgroup.api.planner.web;
 
 import java.net.URI;
 
+import com.npdinfosgroup.api.planner.dto.request.ExtendEndDateCommand;
+import com.npdinfosgroup.api.planner.dto.request.ExtendEndDateRequest;
 import com.npdinfosgroup.api.planner.dto.request.RegisterResourceCommand;
 import com.npdinfosgroup.api.planner.dto.request.RegisterResourceRequest;
 import com.npdinfosgroup.api.planner.dto.request.TerminateResourceCommand;
@@ -35,7 +37,7 @@ import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 
 /**
  * Resources of the planner: registering a collaborator (with or without project), reading their
- * record, editing it and registering their departure.
+ * record, editing it, registering their departure and extending their expired end date.
  */
 @RestController
 @RequestMapping("/api/{version}/planner/resources")
@@ -236,6 +238,53 @@ class ResourceController {
 		return ResponseEntity.ok(updateService.terminate(new TerminateResourceCommand(id, request.version(),
 				termination == null ? null : termination.date(), termination == null ? null : termination.reasonId(),
 				currentUser.username())));
+	}
+
+	/**
+	 * Extends the expired end date of a resource from its detail ("Extender fecha final", HU-12): only
+	 * its project end date changes, so it is Asignado again. Only an Operations administrator can do it;
+	 * the change is audited with their username.
+	 *
+	 * @param id employee id
+	 * @param request the version that was read and the new end date or "Indefinido"
+	 * @return 200 with the saved record, its new version and situation
+	 */
+	@PostMapping(path = "/{id}/end-date-extension", version = "v1")
+	@Operation(summary = "Extender fecha final", description = """
+			Cambia la fecha final de un recurso «Pendiente de confirmación» (su fecha final ya pasó y nadie la \
+			extendió) por una nueva o por indefinido (HU-12). Solo Operations administrator.
+			- Se envía la `version` que devolvió `GET /planner/resources/{id}`. Si otra persona lo guardó después, \
+			responde 409 `CONCURRENT_MODIFICATION`, como "Editar recurso".
+			- Va `endDate` (no antes de hoy) o `indefinite = true`, uno de los dos.
+			- Solo cambia la fecha final: proyecto, líder NPD, rol, contacto, laptop y estado quedan igual. La \
+			respuesta trae `situation` «ASIGNADO».
+			- Si no está «Pendiente de confirmación» (fecha aún vigente, indefinido, sin proyecto o de Baja) \
+			responde 409 `NOT_PENDING_CONFIRMATION`: esa fecha se cambia en "Editar recurso".
+			- El cambio queda en la auditoría (campo «Fecha final»).
+			- Todos los errores de validación llegan juntos en `errors`.""")
+	@ApiResponse(responseCode = "200", description = "Recurso con su nueva fecha final, «ASIGNADO» y su nueva `version`")
+	@ApiResponse(responseCode = "400", description = """
+			Uno o más campos inválidos (`VALIDATION_FAILED`, detalle en `errors`): `version` o `endDate` sin \
+			`indefinite` (`REQUIRED`), `endDate` junto con `indefinite` (`CONFLICTING_VALUES`) o anterior a hoy \
+			(`DATE_IN_PAST`)""",
+			content = @Content(mediaType = PROBLEM_JSON, schema = @Schema(implementation = ProblemDetail.class)))
+	@ApiResponse(responseCode = "401", description = "Sin token o token inválido (`UNAUTHORIZED`)",
+			content = @Content(mediaType = PROBLEM_JSON, schema = @Schema(implementation = ProblemDetail.class)))
+	@ApiResponse(responseCode = "403", description = "El rol no es Operations administrator (`FORBIDDEN`)",
+			content = @Content(mediaType = PROBLEM_JSON, schema = @Schema(implementation = ProblemDetail.class)))
+	@ApiResponse(responseCode = "404", description = "No existe (`NOT_FOUND`)",
+			content = @Content(mediaType = PROBLEM_JSON, schema = @Schema(implementation = ProblemDetail.class)))
+	@ApiResponse(responseCode = "409", description = """
+			Otra persona guardó el registro después de leerlo (`CONCURRENT_MODIFICATION`, con `currentVersion`, \
+			`updatedBy`, `updatedAt` y `updatedFields`), o no está pendiente de confirmación \
+			(`NOT_PENDING_CONFIRMATION`)""",
+			content = @Content(mediaType = PROBLEM_JSON, schema = @Schema(implementation = ProblemDetail.class)))
+	@ApiResponse(responseCode = "503", description = "La base de datos no respondió; no se guardó nada (`SERVICE_UNAVAILABLE`)",
+			content = @Content(mediaType = PROBLEM_JSON, schema = @Schema(implementation = ProblemDetail.class)))
+	ResponseEntity<ResourceResponse> extendEndDate(@Parameter(description = "Id del recurso") @PathVariable long id,
+			@RequestBody ExtendEndDateRequest request) {
+		return ResponseEntity.ok(updateService.extendEndDate(new ExtendEndDateCommand(id, request.version(),
+				request.endDate(), Boolean.TRUE.equals(request.indefinite()), currentUser.username())));
 	}
 
 	/**

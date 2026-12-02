@@ -19,7 +19,6 @@ import com.npdinfosgroup.api.history.service.AuditService;
 import com.npdinfosgroup.api.planner.dto.request.ExtendEndDateCommand;
 import com.npdinfosgroup.api.planner.dto.response.ResourceResponse;
 import com.npdinfosgroup.api.planner.persistence.entity.Employee;
-import com.npdinfosgroup.api.planner.persistence.entity.ResourceSituation;
 import com.npdinfosgroup.api.planner.persistence.entity.ResourceStatus;
 import com.npdinfosgroup.api.planner.persistence.repository.EmployeeRepository;
 import com.npdinfosgroup.api.planner.service.mapper.ResourceMapper;
@@ -176,9 +175,7 @@ class ResourceUpdateServiceExtensionTest {
 
 	/** The situation {@code resource_v} gives the resource. */
 	private void withSituation(String code) {
-		ResourceSituation situation = mock();
-		when(situation.getSituation()).thenReturn(code);
-		when(queries.situationOf(7L)).thenReturn(situation);
+		when(queries.isPendingConfirmation(7L)).thenReturn("PENDIENTE_CONFIRMACION".equals(code));
 	}
 
 }
