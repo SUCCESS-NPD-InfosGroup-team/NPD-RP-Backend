@@ -4,6 +4,9 @@ import java.net.URI;
 
 import com.npdinfosgroup.api.planner.dto.request.RegisterResourceCommand;
 import com.npdinfosgroup.api.planner.dto.request.RegisterResourceRequest;
+import com.npdinfosgroup.api.planner.dto.request.TerminateResourceCommand;
+import com.npdinfosgroup.api.planner.dto.request.TerminateResourceRequest;
+import com.npdinfosgroup.api.planner.dto.request.TerminationRequest;
 import com.npdinfosgroup.api.planner.dto.request.UpdateResourceCommand;
 import com.npdinfosgroup.api.planner.dto.request.UpdateResourceRequest;
 import com.npdinfosgroup.api.planner.dto.response.IdName;
@@ -32,7 +35,7 @@ import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 
 /**
  * Resources of the planner: registering a collaborator (with or without project), reading their
- * record and editing it.
+ * record, editing it and registering their departure.
  */
 @RestController
 @RequestMapping("/api/{version}/planner/resources")
@@ -185,6 +188,54 @@ class ResourceController {
 	ResponseEntity<ResourceResponse> update(@Parameter(description = "Id del recurso") @PathVariable long id,
 			@RequestBody UpdateResourceRequest request) {
 		return ResponseEntity.ok(updateService.update(new UpdateResourceCommand(id, request, currentUser.username())));
+	}
+
+	/**
+	 * Registers the departure of a resource from its detail ("Quitar del proyecto", HU-09): it goes on
+	 * Baja and leaves its project. Only an Operations administrator can do it; every field that changes
+	 * is audited with their username.
+	 *
+	 * @param id employee id
+	 * @param request the version that was read and the termination date and reason
+	 * @return 200 with the saved record and its new version
+	 */
+	@PostMapping(path = "/{id}/termination", version = "v1")
+	@Operation(summary = "Registrar baja", description = """
+			Pasa un recurso de Activo o Licencia a Baja con su fecha y motivo de desvinculación, y lo saca de su \
+			proyecto (HU-09). Solo Operations administrator.
+			- Se envía la `version` que devolvió `GET /planner/resources/{id}`. Si otra persona lo guardó después, \
+			responde 409 `CONCURRENT_MODIFICATION`, como "Editar recurso".
+			- Obligatorios `termination.date` (no antes de `hireDate`) y `termination.reasonId` (motivo activo de \
+			`GET /planner/catalogs/termination-reasons`; «Cambio de rol» no se puede elegir).
+			- Si ya está de Baja responde 409 `RESOURCE_TERMINATED`: su desvinculación se cambia en "Editar recurso".
+			- Mismo resultado que editar el recurso a Baja: queda «Sin proyecto», sin líder NPD, rol, laptop, \
+			contacto ni fecha final. Los colaboradores que lo tienen como líder NPD lo conservan.
+			- Se guarda todo o nada, y cada campo que cambia queda en la auditoría.
+			- Todos los errores de validación llegan juntos en `errors`.""")
+	@ApiResponse(responseCode = "200", description = "Recurso de Baja, con su nueva `version`")
+	@ApiResponse(responseCode = "400", description = """
+			Uno o más campos inválidos (`VALIDATION_FAILED`, detalle en `errors`): `version`, `termination.date` o \
+			`termination.reasonId` (`REQUIRED`), fecha anterior al inicio de contrato (`DATE_BEFORE_HIRE`), motivo \
+			desconocido (`UNKNOWN_ID`) o inactivo (`NOT_SPECIFIED_VALUE`)""",
+			content = @Content(mediaType = PROBLEM_JSON, schema = @Schema(implementation = ProblemDetail.class)))
+	@ApiResponse(responseCode = "401", description = "Sin token o token inválido (`UNAUTHORIZED`)",
+			content = @Content(mediaType = PROBLEM_JSON, schema = @Schema(implementation = ProblemDetail.class)))
+	@ApiResponse(responseCode = "403", description = "El rol no es Operations administrator (`FORBIDDEN`)",
+			content = @Content(mediaType = PROBLEM_JSON, schema = @Schema(implementation = ProblemDetail.class)))
+	@ApiResponse(responseCode = "404", description = "No existe (`NOT_FOUND`)",
+			content = @Content(mediaType = PROBLEM_JSON, schema = @Schema(implementation = ProblemDetail.class)))
+	@ApiResponse(responseCode = "409", description = """
+			Otra persona guardó el registro después de leerlo (`CONCURRENT_MODIFICATION`, con `currentVersion`, \
+			`updatedBy`, `updatedAt` y `updatedFields`), o ya está de Baja (`RESOURCE_TERMINATED`)""",
+			content = @Content(mediaType = PROBLEM_JSON, schema = @Schema(implementation = ProblemDetail.class)))
+	@ApiResponse(responseCode = "503", description = "La base de datos no respondió; no se guardó nada (`SERVICE_UNAVAILABLE`)",
+			content = @Content(mediaType = PROBLEM_JSON, schema = @Schema(implementation = ProblemDetail.class)))
+	ResponseEntity<ResourceResponse> terminate(@Parameter(description = "Id del recurso") @PathVariable long id,
+			@RequestBody TerminateResourceRequest request) {
+		TerminationRequest termination = request.termination();
+		return ResponseEntity.ok(updateService.terminate(new TerminateResourceCommand(id, request.version(),
+				termination == null ? null : termination.date(), termination == null ? null : termination.reasonId(),
+				currentUser.username())));
 	}
 
 	/**
