@@ -603,6 +603,103 @@ class ResourceControllerTest {
 		assertThat(employeeCount()).isEqualTo(4);
 	}
 
+	/**
+	 * SCRUM-242 CA-17, CA-20: an NPD lead is only an employee record, marked, without project, lead or
+	 * probation; the selector lists them at once and the creation is audited with the mark.
+	 */
+	@Test
+	void registersAnNpdLeadAsAnEmployeeOnly() {
+		postNpdLead(ADMIN, npdLeadRequest("1124")).expectStatus()
+			.isCreated()
+			.expectHeader().value("Location", location -> assertThat(location).contains(RESOURCES + "/"))
+			.expectBody()
+			.jsonPath("$.npdLead").isEqualTo(true)
+			.jsonPath("$.onProbation").isEqualTo(false)
+			.jsonPath("$.status.code").isEqualTo("LICENCIA")
+			.jsonPath("$.assignment").doesNotExist();
+
+		assertThat(isNpdLead("1124")).isTrue();
+		client.get().uri(RESOURCES + "/npd-leads").header(AUTHORIZATION, "Bearer guest").exchange()
+			.expectBody()
+			.jsonPath("$.items[*].name").isEqualTo(List.of("Lorena Batista", "Marisol Herrera"));
+		assertThat(jdbc.sql("SELECT field || '=' || new_value FROM audit_log WHERE action = 'CREATE' AND actor = :actor")
+			.param("actor", TestSecurityConfiguration.usernameOf(ADMIN)).query(String.class).list())
+			.contains("employeeNumber=1124", "status=Licencia", "onProbation=No", "npdLead=Sí")
+			.noneMatch(value -> value.startsWith("assignment."));
+		post(ADMIN, validRequest("1102")).expectStatus().isCreated();
+		assertThat(jdbc.sql("SELECT count(*) FROM audit_log WHERE field = 'npdLead'").query(Long.class).single()).isOne();
+	}
+
+	/** SCRUM-242 CA-18: every missing field at once; Baja is rejected with the other invalid fields. */
+	@Test
+	void rejectsAnInvalidNpdLead() {
+		postNpdLead(ADMIN, Map.of()).expectStatus()
+			.isBadRequest()
+			.expectBody()
+			.jsonPath("$.errors[*].field")
+			.isEqualTo(List.of("employeeNumber", "name", "positionId", "workModeId", "genderId", "hireDate", "status"));
+
+		Map<String, Object> request = npdLeadRequest("1125");
+		request.put("status", "baja");
+		request.put("email", "no-es-correo");
+		postNpdLead(ADMIN, request).expectStatus()
+			.isBadRequest()
+			.expectBody()
+			.jsonPath("$.errors[*].field").isEqualTo(List.of("email", "status"))
+			.jsonPath("$.errors[1].code").isEqualTo("UNKNOWN_VALUE");
+		postNpdLead("guest", npdLeadRequest("1126")).expectStatus().isForbidden();
+		assertThat(employeeCount()).isEqualTo(2);
+	}
+
+	/**
+	 * SCRUM-242 CA-19: the number or the email of an employee is not duplicated; the reason says whether
+	 * they are an NPD lead, are not one, or are on Baja (which wins over the mark).
+	 */
+	@Test
+	void reportsTheExistingPersonOfAnNpdLead() {
+		long collaborator = insertEmployee("RT-C1", "Ana Torres", "ACTIVO", workModeId, null);
+		jdbc.sql("UPDATE employee SET email = 'ana.torres@infosgroup.com' WHERE id = :id").param("id", collaborator).update();
+		Map<String, Object> byEmail = npdLeadRequest("9999");
+		byEmail.put("email", "ANA.TORRES@infosgroup.com");
+
+		expectExisting(npdLeadRequest(" RT-L1 "), "ALREADY_NPD_LEAD", leaderId)
+			.jsonPath("$.detail").isEqualTo("Lorena Batista ya está registrado como líder NPD. No se registró nada.");
+		expectExisting(byEmail, "NOT_NPD_LEAD", collaborator);
+		expectExisting(npdLeadRequest("RT-L2"), "TERMINATED", terminatedLeaderId);
+		assertThat(employeeCount()).isEqualTo(3);
+	}
+
+	private RestTestClient.BodyContentSpec expectExisting(Map<String, Object> request, String reason, long existing) {
+		return postNpdLead(ADMIN, request).expectStatus()
+			.isEqualTo(409)
+			.expectBody()
+			.jsonPath("$.code").isEqualTo("NPD_LEAD_EMPLOYEE_EXISTS")
+			.jsonPath("$.reason").isEqualTo(reason)
+			.jsonPath("$.existingResourceId").value(Number.class, id(existing));
+	}
+
+	private RestTestClient.ResponseSpec postNpdLead(String token, Object body) {
+		return client.post()
+			.uri(RESOURCES + "/npd-leads")
+			.header(AUTHORIZATION, "Bearer " + token)
+			.contentType(APPLICATION_JSON)
+			.body(body)
+			.exchange();
+	}
+
+	private Map<String, Object> npdLeadRequest(String employeeNumber) {
+		Map<String, Object> request = new HashMap<>();
+		request.put("employeeNumber", employeeNumber);
+		request.put("name", "Marisol Herrera");
+		request.put("email", "marisol.herrera@infosgroup.com");
+		request.put("positionId", positionId);
+		request.put("workModeId", workModeId);
+		request.put("genderId", genderId);
+		request.put("hireDate", "2018-03-12");
+		request.put("status", "LICENCIA");
+		return request;
+	}
+
 	private RestTestClient.ResponseSpec post(String token, Object body) {
 		return client.post()
 			.uri(RESOURCES)

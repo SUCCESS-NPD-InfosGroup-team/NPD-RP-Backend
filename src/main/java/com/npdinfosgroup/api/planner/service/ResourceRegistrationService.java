@@ -74,9 +74,25 @@ public class ResourceRegistrationService {
 	 */
 	@Transactional
 	public ResourceResponse register(RegisterResourceCommand command) {
+		return register(command, false);
+	}
+
+	/**
+	 * Registers a resource, marked as NPD lead or not. The mark is set before the insert, so the audited
+	 * initial values include it (SCRUM-242 CA-20).
+	 *
+	 * @param command the resource and who registers it
+	 * @param npdLead whether the new employee is an NPD lead
+	 * @return the saved record, with version 0
+	 * @throws ValidationException with every invalid field
+	 * @throws ApiException {@link ErrorCode#EMPLOYEE_NUMBER_TAKEN} if the employee number is taken
+	 */
+	@Transactional
+	public ResourceResponse register(RegisterResourceCommand command, boolean npdLead) {
 		RegisterResourceRequest request = command.resource();
 		short statusId = validator.validateNew(request);
 		Employee employee = toEmployee(request, statusId);
+		employee.setNpdLead(npdLead);
 		try {
 			employees.saveAndFlush(employee);
 		}

@@ -159,7 +159,7 @@ class NpdLeadEmployeeServiceTest {
 		assertThat(state(lead).getFirst()).isEqualTo("BAJA");
 	}
 
-	/** A record that is not on Baja keeps its status and is marked as NPD lead. */
+	/** A record that is not on Baja keeps its status and is marked as NPD lead; the mark is audited. */
 	@Test
 	void keepsTheStatusOfARecordThatIsNotOnBaja() {
 		long lead = insertEmployee("NL-1", null, null);
@@ -168,7 +168,7 @@ class NpdLeadEmployeeServiceTest {
 		service.returnToRole(lead, ACTOR);
 
 		assertThat(state(lead)).containsExactly("ACTIVO", "null", "null", "null", "true");
-		assertThat(auditFields(lead)).isEmpty();
+		assertThat(auditFields(lead)).containsExactly("npdLead");
 	}
 
 	/** HU-11 CA-04: the record gets the user's new name, audited. */
