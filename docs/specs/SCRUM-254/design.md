@@ -57,8 +57,8 @@ CREATE TABLE history_entry (
 
     -- ROLE_CHANGE (text, as it was at the time of the change: SCRUM-62 RQ-13)
     initial_role       boolean,
-    previous_role      varchar(100),
-    new_role           varchar(100),
+    previous_role      varchar(150),
+    new_role           varchar(150),
     previous_level     smallint,
     new_level          smallint,
     client_name        varchar(150),
