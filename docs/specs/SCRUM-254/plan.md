@@ -14,8 +14,8 @@ origin/develop...HEAD`) and keeps the current frontend working. What and why: [s
 | 4a | `feature/SCRUM-254-history-entry-repository` | Entity, enums, repository with the whole history of a person (decision 1). | 399 | PR 3 | In review ([#152](https://github.com/SUCCESS-NPD-InfosGroup-team/NPD-RP-Backend/pull/152)) |
 | 4b | `feature/SCRUM-254-timeline-filters` | Timeline filters and counts per type (decision 1). | 140 | PR 4a | In review ([#153](https://github.com/SUCCESS-NPD-InfosGroup-team/NPD-RP-Backend/pull/153)) |
 | 5a | `feature/SCRUM-254-timeline-mapper` | Entry DTOs, `TimelineMapper` and `CatalogService.names` (decisions 3, 4). | 324 | PR 4b | In review ([#154](https://github.com/SUCCESS-NPD-InfosGroup-team/NPD-RP-Backend/pull/154)) |
-| 5b | `feature/SCRUM-254-timeline-service` | Timeline read in the service layer (decision 3). | 372 | PR 5a | In review |
-| 6 | `feature/SCRUM-254-timeline-summary-service` | Summary read in the service layer (decision 3, summary). | ~320 | PR 5b | Pending |
+| 5b | `feature/SCRUM-254-timeline-service` | Timeline read in the service layer (decision 3). | 372 | PR 5a | In review ([#155](https://github.com/SUCCESS-NPD-InfosGroup-team/NPD-RP-Backend/pull/155)) |
+| 6 | `feature/SCRUM-254-timeline-summary-service` | Summary read in the service layer (decision 3, summary). | 285 | PR 5b | In review |
 | 7 | `feature/SCRUM-254-timeline-endpoints` | `TimelineController` with both endpoints, OpenAPI and the new message (decisions 3, 5). | ~350 | PR 6 | Pending |
 
 PRs 4 and 5 passed 400 lines, so each is split in two (a, b). From 4a on, each PR is stacked on the previous one.
@@ -135,9 +135,8 @@ reads back every column; the whole history of one person and not another's, newe
 
 **Files**
 
-- `history/dto/response/TimelineSummaryResponse` and its parts: `ProbationEvaluationSummary`,
-  `LastEvaluationSummary`, `EvaluationTotals`, `RecognitionSummary`, `IncidentSummary`,
-  `CurrentRoleSummary`.
+- `history/dto/response/TimelineSummaryResponse` with its parts as nested records: `ProbationEvaluation`,
+  `LastEvaluation`, `EvaluationTotals`, `Recognitions`, `Incidents`, `CurrentRole`.
 - `TimelineQueryService.findSummary(long employeeId)`, `@Transactional(readOnly = true)`:
   `ResourceQueryService.get(id)`, then `findByEmployeeIdOrderByEventDateDescIdDesc` walked once
   (the list is already newest first, so the first match of each kind is the latest).
