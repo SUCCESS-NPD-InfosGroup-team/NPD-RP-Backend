@@ -33,7 +33,9 @@ class EmailMessageTest {
 	/** A message without recipients cannot be built. */
 	@Test
 	void needsARecipient() {
-		assertThatThrownBy(() -> new EmailMessage(List.of(), null, "Asunto", HTML, null, null, null))
+		List<String> none = List.of();
+
+		assertThatThrownBy(() -> new EmailMessage(none, null, "Asunto", HTML, null, null, null))
 			.isInstanceOf(IllegalArgumentException.class)
 			.hasMessageContaining("recipient");
 	}
@@ -42,11 +44,13 @@ class EmailMessageTest {
 	@ParameterizedTest
 	@ValueSource(strings = { "not-an-address", "ana@", "ana torres@infosgroup.com" })
 	void rejectsAnInvalidAddress(String address) {
-		assertThatThrownBy(() -> new EmailMessage(List.of(address), null, "Asunto", HTML, null, null, null))
+		List<String> invalid = List.of(address);
+		List<String> valid = List.of("ok@infosgroup.com");
+
+		assertThatThrownBy(() -> new EmailMessage(invalid, null, "Asunto", HTML, null, null, null))
 			.isInstanceOf(IllegalArgumentException.class)
 			.hasMessageNotContaining(address);
-		assertThatThrownBy(
-				() -> new EmailMessage(List.of("ok@infosgroup.com"), List.of(address), "Asunto", HTML, null, null, null))
+		assertThatThrownBy(() -> new EmailMessage(valid, invalid, "Asunto", HTML, null, null, null))
 			.isInstanceOf(IllegalArgumentException.class)
 			.hasMessageNotContaining(address);
 	}
@@ -54,7 +58,9 @@ class EmailMessageTest {
 	/** A blank address is rejected too. */
 	@Test
 	void rejectsABlankAddress() {
-		assertThatThrownBy(() -> new EmailMessage(List.of(" "), null, "Asunto", HTML, null, null, null))
+		List<String> blank = List.of(" ");
+
+		assertThatThrownBy(() -> new EmailMessage(blank, null, "Asunto", HTML, null, null, null))
 			.isInstanceOf(IllegalArgumentException.class);
 	}
 
