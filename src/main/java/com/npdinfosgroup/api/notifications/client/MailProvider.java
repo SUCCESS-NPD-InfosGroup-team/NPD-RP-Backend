@@ -6,6 +6,9 @@ package com.npdinfosgroup.api.notifications.client;
 public enum MailProvider {
 
 	/** Written to the log, nothing is sent: tests and environments without a mail account. */
-	LOG
+	LOG,
+
+	/** SMTP server of {@code spring.mail.*}: Mailpit in the local stack. */
+	SMTP
 
 }
