@@ -26,6 +26,7 @@ public record UpdateResourceRequest(
 		@Schema(description = "Estado. Con BAJA la persona sale de su proyecto", allowableValues = { "ACTIVO", "LICENCIA", "BAJA" }) @NotBlank String status,
 		@Schema(description = "Desvinculación; obligatoria con Estado = BAJA y se ignora con los demás") TerminationRequest termination,
 		@Schema(description = "Proyecto actual; null = «Sin proyecto». Otro projectId mueve a la persona. Se ignora con Estado = BAJA") AssignmentRequest assignment,
+		@Schema(description = "«Es Líder NPD»; null = se mantiene. No se puede marcar a alguien de Baja") Boolean npdLead,
 		@Schema(description = "`version` del registro que se leyó (GET); si otra persona lo cambió después, responde 409", example = "3") @NotNull Integer version)
 		implements ResourceForm {
 }

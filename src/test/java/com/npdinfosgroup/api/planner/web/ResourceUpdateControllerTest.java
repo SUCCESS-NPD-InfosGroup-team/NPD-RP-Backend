@@ -160,25 +160,100 @@ class ResourceUpdateControllerTest {
 	}
 
 	/**
-	 * SCRUM-241 CA-05: a resource whose saved lead is no longer an NPD lead can still be saved with
-	 * that lead, but cannot be moved to another employee who is not an NPD lead.
+	 * SCRUM-242 HU-02 CA-11: a record whose saved lead is no longer an NPD lead shows it on reading and
+	 * cannot be saved, even keeping that lead, until a current NPD lead is chosen.
 	 */
 	@Test
-	void checksTheNpdLeadOnlyWhenTheLeadChanges() {
+	void requiresACurrentNpdLeadEvenIfTheLeadDoesNotChange() {
 		jdbc.sql("UPDATE employee SET is_npd_lead = false WHERE id = :id").param("id", leaderId).update();
+		client.get().uri(RESOURCES + resourceId).header(AUTHORIZATION, "Bearer guest").exchange()
+			.expectBody()
+			.jsonPath("$.assignment.leaderNpdLead").isEqualTo(false);
 		Map<String, Object> request = currentRecord();
 		request.put("name", "Ana María Torres");
 
-		put(ADMIN, resourceId, request).expectStatus().isOk();
-
-		long unmarked = insertEmployee("RT-C1", "Carlos Sinmarca", workModeId, null, null);
-		Map<String, Object> newLead = currentRecord();
-		assignmentOf(newLead).put("leaderId", unmarked);
-		put(ADMIN, resourceId, newLead).expectStatus()
+		put(ADMIN, resourceId, request).expectStatus()
 			.isBadRequest()
 			.expectBody()
 			.jsonPath("$.errors[*].field").isEqualTo(List.of("assignment.leaderId"))
 			.jsonPath("$.errors[*].code").isEqualTo(List.of("NOT_NPD_LEADER"));
+
+		long current = insertEmployee("RT-L2", "Ricardo Him", workModeId, null, null);
+		jdbc.sql("UPDATE employee SET is_npd_lead = true WHERE id = :id").param("id", current).update();
+		assignmentOf(request).put("leaderId", current);
+		put(ADMIN, resourceId, request).expectStatus()
+			.isOk()
+			.expectBody()
+			.jsonPath("$.assignment.leaderNpdLead").isEqualTo(true);
+	}
+
+	/**
+	 * SCRUM-242 HU-02 CA-12, CA-13: the record of an NPD lead gives the mark and the collaborators to
+	 * reassign (Baja excluded); unmarking takes them out of the selector, marking puts them back, and
+	 * both are audited. Unmarking does not change the collaborators.
+	 */
+	@Test
+	void marksAndUnmarksAnNpdLead() {
+		long gone = insertEmployee("RT-2", "Luis Salida", workModeId, null, leaderId);
+		jdbc.sql("UPDATE employee SET status_id = (SELECT id FROM resource_status WHERE code = 'BAJA') WHERE id = :id")
+			.param("id", gone).update();
+		client.get().uri(RESOURCES + leaderId).header(AUTHORIZATION, "Bearer guest").exchange()
+			.expectBody()
+			.jsonPath("$.npdLead").isEqualTo(true)
+			.jsonPath("$.collaborators").isEqualTo(1);
+		Map<String, Object> request = recordOf(leaderId);
+		request.put("assignment", null);
+		request.put("npdLead", false);
+
+		put(ADMIN, leaderId, request).expectStatus()
+			.isOk()
+			.expectBody()
+			.jsonPath("$.npdLead").isEqualTo(false)
+			.jsonPath("$.collaborators").isEqualTo(1);
+		assertThat(npdLeadNames()).isEmpty();
+		assertThat(jdbc.sql("SELECT leader_id FROM employee WHERE id = :id").param("id", resourceId)
+			.query(Long.class).single()).isEqualTo(leaderId);
+
+		request = recordOf(leaderId);
+		request.put("assignment", null);
+		request.put("npdLead", true);
+		put(ADMIN, leaderId, request).expectStatus().isOk();
+		assertThat(npdLeadNames()).containsExactly("Lorena Batista");
+		assertThat(jdbc.sql("""
+				SELECT coalesce(old_value, '-') || ' -> ' || coalesce(new_value, '-') FROM audit_log
+				WHERE entity_id = :id AND field = 'npdLead' ORDER BY id""").param("id", leaderId).query(String.class).list())
+			.containsExactly("Sí -> -", "- -> Sí");
+	}
+
+	/**
+	 * SCRUM-242 HU-02 CA-12: someone on Baja cannot be marked as NPD lead; a lead who goes to Baja keeps
+	 * the mark (SCRUM-241 CA-07). Without {@code npdLead} the mark is kept.
+	 */
+	@Test
+	void doesNotMarkSomeoneOnBaja() {
+		Map<String, Object> request = currentRecord();
+		request.put("status", "BAJA");
+		request.put("termination", Map.of("date", TODAY.toString(), "reasonId", reasonId));
+		request.put("npdLead", true);
+		put(ADMIN, resourceId, request).expectStatus()
+			.isBadRequest()
+			.expectBody()
+			.jsonPath("$.errors[*].field").isEqualTo(List.of("npdLead"))
+			.jsonPath("$.errors[0].message").isEqualTo("Una persona de Baja no se puede marcar como líder NPD.");
+
+		Map<String, Object> lead = recordOf(leaderId);
+		lead.put("assignment", null);
+		lead.put("status", "BAJA");
+		lead.put("termination", Map.of("date", TODAY.toString(), "reasonId", reasonId));
+		lead.put("npdLead", true);
+		put(ADMIN, leaderId, lead).expectStatus()
+			.isOk()
+			.expectBody()
+			.jsonPath("$.npdLead").isEqualTo(true);
+	}
+
+	private List<String> npdLeadNames() {
+		return jdbc.sql("SELECT full_name FROM employee WHERE is_npd_lead").query(String.class).list();
 	}
 
 	/** CA-07: saving the record as it was changes nothing: same version and no audit rows. */
@@ -310,8 +385,9 @@ class ResourceUpdateControllerTest {
 	}
 
 	/**
-	 * SCRUM-53 design §7: a Baja by "Cambio de rol" can be edited keeping that reason, but cannot go back to
-	 * Activo here; nobody can choose the reason by hand, neither on an edit nor on a registration.
+	 * SCRUM-53 design §7: a Baja by "Cambio de rol" can be edited keeping that reason, and goes back to
+	 * Activo as any other Baja (SCRUM-242 CA-U4); nobody can choose the reason by hand, neither on an edit
+	 * nor on a registration.
 	 */
 	@Test
 	void guardsTheBajaByRoleChange() {
@@ -330,13 +406,13 @@ class ResourceUpdateControllerTest {
 
 		request = currentRecord();
 		request.put("assignment", null);
+		request.put("status", "ACTIVO");
+		request.put("termination", null);
 		put(ADMIN, resourceId, request).expectStatus()
-			.isBadRequest()
+			.isOk()
 			.expectBody()
-			.jsonPath("$.errors[*].field").isEqualTo(List.of("status"))
-			.jsonPath("$.errors[0].code").isEqualTo("ROLE_CHANGE_TERMINATION")
-			.jsonPath("$.errors[0].message").isEqualTo(
-					"Está de Baja por cambio de rol: vuelve a Activo al cambiar su rol a líder NPD en Usuarios.");
+			.jsonPath("$.status.code").isEqualTo("ACTIVO")
+			.jsonPath("$.termination").doesNotExist();
 
 		Map<String, Object> other = recordOf(leaderId);
 		other.put("status", "BAJA");
