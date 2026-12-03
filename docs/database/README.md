@@ -130,6 +130,7 @@ Rebuilds the planner, one row per employee, for the roster, the table view and e
 
 | Situation | Condition |
 |---|---|
+| `LIDER_NPD` | No project and marked as NPD lead (`is_npd_lead`, V15) |
 | `SIN_PROYECTO` | No project |
 | `PENDIENTE_CONFIRMACION` | `project_end_date` has passed and nobody has extended it |
 | `ASIGNADO` | Any other case |
@@ -146,8 +147,9 @@ Besides the planner columns (names), it exposes ids and project data so the API 
 | `on_probation` | `employee.on_probation` | Draw day 90 of probation on the roster bar |
 | `client_role_id` | `employee.client_role_id` | Filter the roster by role in the client |
 | `assignment_start_date` | later of `project.created_at` and `employee.hire_date` | Start of the roster bar |
-| `roster_group` | 0 = inactive project ("No especificado"), 1 = without project, 2 = active project | Order of the roster groups: the records to fix go first |
+| `roster_group` | 0 = inactive project ("No especificado"), 1 = without project, 2 = active project, 3 = NPD leads without project | Order of the roster groups: the records to fix go first |
 | `search_text` | name, employee number, project and client, in lower case without accents | Roster search ("zuniga" finds "Zúñiga") |
+| `is_npd_lead` | `employee.is_npd_lead` | "Líder NPD" tag of the roster row |
 
 ## `project_summary_v`
 

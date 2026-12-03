@@ -143,36 +143,37 @@ SCRUM-241 decision 6 accepted a lead that is not an NPD lead when it does not ch
 - The Javadoc of `validateUpdate` and the OpenAPI of `PUT /resources/{id}` say the lead must be marked even
   when it does not change.
 
-## Decision 5 — "Sin proyecto" counts leave NPD leads out
+## Decision 5 — NPD leads without project have the situation `LIDER_NPD`
 
-As the spec decided, the situation stays `SIN_PROYECTO`; only the counts change.
+As the spec decided, an NPD lead without project is not "Sin proyecto" anywhere.
 
-### V15: `resource_v` gets the mark
+**Options considered**
 
-```sql
--- CREATE OR REPLACE VIEW only appends columns: V7's columns stay as they are
-CREATE OR REPLACE VIEW resource_v AS
-SELECT ...every V7 column..., e.is_npd_lead
-FROM ...as V7...;
-COMMENT ON COLUMN resource_v.is_npd_lead IS 'NPD lead (employee.is_npd_lead): not counted as Sin proyecto';
-```
+- **A. Keep `SIN_PROYECTO` and only change the counts.** Dropped: the "Sin proyecto" group would list rows
+  its total does not count, and the situation filter and the KPI would disagree.
+- **B. A situation of their own, calculated by the view (chosen).** One rule in `resource_v`, and every
+  reader of the situation (record, roster, filter, export, candidates) agrees with it.
 
-Views that depend on `resource_v` (if any) are checked when writing the migration; `upcoming_event_v`
-and `project_summary_v` read `employee` directly. `RosterEntry` maps `npdLead` (read only).
+### V15: `resource_v`
 
-### The three counts
+`CREATE OR REPLACE VIEW` with the V7 columns in their order; two `CASE` expressions change and one column is
+appended:
 
-| Count | Change |
-|-------|--------|
+| Column | Change |
+|--------|--------|
+| `assignment_situation` | `project_id IS NULL AND is_npd_lead` → `LIDER_NPD`, before `SIN_PROYECTO`. |
+| `roster_group` | `3` for the same rows: their own group, after the projects (2). |
+| `is_npd_lead` | New, last: the mark, for the "Líder NPD" tag of any row (`RosterEntry.npdLead`). |
+
+No view depends on `resource_v`. `messages.properties`: `resource.situation.LIDER_NPD=Líder NPD`.
+
+### Readers
+
+| Reader | Change |
+|--------|--------|
+| Roster (`GET /resources/search`) | `SITUATIONS` accepts `LIDER_NPD`. Groups are keyed by `RosterGroup(rosterGroup, projectId)` instead of the project id, so the two groups without project are apart; `RosterGroupTotals.countByGroup` groups by both. New group type `NPD_LEAD`. Row `npdLead`. |
 | KPI "Colaboradores sin proyecto" (`GET /projects/kpis`) | `EmployeeRepository.countWithoutProject` adds `AND e.isNpdLead = false`. |
-| Total of the "Sin proyecto" group (`GET /resources/search`) | `RosterGroupTotalsImpl.countByGroup` counts `sum(case when projectId is null and npdLead then 0 else 1)` instead of `count(*)`. The rows are listed as today. |
-| `withoutProject` and the order of "Agregar colaboradores" | `RosterEntrySpecifications.withoutProject()` and `withoutProjectFirst()` add `npdLead = false`: NPD leads are counted and ordered with the people who already have a project. |
-
-`ResourceListItemResponse` gets `npdLead` (boolean) for the "Líder NPD" tag of the row.
-
-**Why a view column and not a join in each query:** the roster and the candidates query `resource_v`
-through `RosterEntry` with Specifications; a column keeps those queries in JPA and costs nothing (the
-view already reads the `employee` row).
+| "Agregar colaboradores" | `RosterEntrySpecifications.withoutProject()` and `withoutProjectFirst()` add `npdLead = false`: NPD leads are counted and ordered with the people who already have a project. |
 
 ## Decision 6 — Usuarios no longer creates or links NPD leads
 

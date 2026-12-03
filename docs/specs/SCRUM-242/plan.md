@@ -8,12 +8,12 @@ frontend working. What and why: [spec.md](spec.md). How: [design.md](design.md).
 |---|--------|---------|------------|------------|--------|
 | 1 | `docs/SCRUM-242-npd-lead-registration-spec` | `spec.md`, `design.md` and `plan.md` of this folder. | ~395 | — | Merged ([#127](https://github.com/SUCCESS-NPD-InfosGroup-team/NPD-RP-Backend/pull/127)) |
 | 2 | `feature/SCRUM-242-register-npd-lead` | `POST /resources/npd-leads`, `ResourceResponse.npdLead` and the audited mark (decisions 1, 2, audit of 3). | ~350 | PR 1 | Merged ([#128](https://github.com/SUCCESS-NPD-InfosGroup-team/NPD-RP-Backend/pull/128)) |
-| 3 | `feature/SCRUM-242-mark-npd-lead` | Write the mark, collaborators, `leaderNpdLead`, `NOT_NPD_LEADER` always (decisions 3, 4). | ~350 | PR 2 | In progress |
-| 4 | `feature/SCRUM-242-sin-proyecto-counts` | V15 and the three "Sin proyecto" counts, row `npdLead` (decision 5). | ~250 | PR 1 | Pending |
+| 3 | `feature/SCRUM-242-mark-npd-lead` | Write the mark, collaborators, `leaderNpdLead`, `NOT_NPD_LEADER` always (decisions 3, 4). | ~350 | PR 2 | In review ([#129](https://github.com/SUCCESS-NPD-InfosGroup-team/NPD-RP-Backend/pull/129)) |
+| 4 | `feature/SCRUM-242-npd-lead-situation` | V15 with the situation `LIDER_NPD`, its roster group and the "Sin proyecto" counts, row `npdLead` (decision 5). | ~300 | PR 3 | In progress |
 | 5 | `feature/SCRUM-242-usuarios-npd-lead` | User edit without NPD lead registration or link, and removal of that code (decision 6, CA-U1 to CA-U3). | ~380 | PR 2 | Pending |
 | 6 | `feature/SCRUM-242-role-change-baja` | A Baja by "Cambio de rol" can come back in Recursos (CA-U4). | ~100 | PR 5 | Pending |
 
-PR 4 does not depend on PRs 2 and 3 and can be reviewed in parallel. PR 5 depends on PR 2 only because
+PRs 3 to 6 are stacked, each on the previous one, so they merge in order without conflicts. PR 5 depends on PR 2 only because
 both touch `NpdLeadEmployeeService`'s neighbours; if its diff passes 400 lines (most of it deletions of
 code and tests), the removal of the dead code moves to its own PR before PR 6.
 

@@ -21,6 +21,7 @@ import com.npdinfosgroup.api.planner.dto.response.ResourceListItemResponse;
 import com.npdinfosgroup.api.planner.dto.response.ResourceSearchResponse;
 import com.npdinfosgroup.api.planner.persistence.entity.RosterEntry;
 import com.npdinfosgroup.api.planner.persistence.query.EmployeeVersion;
+import com.npdinfosgroup.api.planner.persistence.query.RosterGroup;
 import com.npdinfosgroup.api.planner.persistence.query.RosterEntrySpecifications;
 import com.npdinfosgroup.api.planner.persistence.repository.EmployeeRepository;
 import com.npdinfosgroup.api.planner.persistence.repository.RosterEntryRepository;
@@ -51,13 +52,18 @@ import org.springframework.transaction.annotation.Transactional;
 public class ResourceSearchService {
 
 	/** Situations calculated by {@code resource_v}. */
-	static final Set<String> SITUATIONS = Set.of("ASIGNADO", "PENDIENTE_CONFIRMACION", "SIN_PROYECTO");
+	static final Set<String> SITUATIONS = Set.of("ASIGNADO", "PENDIENTE_CONFIRMACION", "SIN_PROYECTO", "LIDER_NPD");
 
 	private static final String GROUP_NOT_SPECIFIED = "NOT_SPECIFIED";
 
 	private static final String GROUP_NO_PROJECT = "NO_PROJECT";
 
 	private static final String GROUP_PROJECT = "PROJECT";
+
+	private static final String GROUP_NPD_LEAD = "NPD_LEAD";
+
+	/** {@code resource_v.roster_group} of the NPD leads without project (V15). */
+	private static final int NPD_LEAD_GROUP = 3;
 
 	/** Scope of the field messages of the search ({@code validation.resourceSearch.<field>.<CODE>}). */
 	private static final String MESSAGE_SCOPE = "resourceSearch";
@@ -191,7 +197,7 @@ public class ResourceSearchService {
 				new CodeLabel(row.getStatusCode(), row.getStatusName()),
 				new CodeLabel(row.getSituation(), messages.getMessage("resource.situation." + row.getSituation(), null,
 						row.getSituation(), LocaleContextHolder.getLocale())),
-				row.getHireDate(), row.isOnProbation(), row.getProbationEndDate(), row.getProjectId(),
+				row.isNpdLead(), row.getHireDate(), row.isOnProbation(), row.getProbationEndDate(), row.getProjectId(),
 				hasProject ? row.getAssignmentStartDate() : null, end, hasProject && end == null,
 				end == null ? null : ChronoUnit.DAYS.between(today, end),
 				hasProject ? new IdName(row.getProjectId(), row.getProjectName()) : null, client(row),
@@ -211,17 +217,24 @@ public class ResourceSearchService {
 		if (rows.isEmpty()) {
 			return List.of();
 		}
-		Map<Long, RosterEntry> firstOfGroup = new LinkedHashMap<>();
-		rows.forEach(row -> firstOfGroup.putIfAbsent(row.getProjectId(), row));
-		Map<Long, Long> totals = roster.countByGroup(filters);
+		Map<RosterGroup, RosterEntry> firstOfGroup = new LinkedHashMap<>();
+		rows.forEach(row -> firstOfGroup.putIfAbsent(groupOf(row), row));
+		Map<RosterGroup, Long> totals = roster.countByGroup(filters);
 		return firstOfGroup.values()
 			.stream()
 			.map(row -> new ResourceGroupResponse(groupType(row), row.getProjectId(), row.getProjectName(),
-					client(row), row.getContractEndDate(), totals.getOrDefault(row.getProjectId(), 0L)))
+					client(row), row.getContractEndDate(), totals.getOrDefault(groupOf(row), 0L)))
 			.toList();
 	}
 
+	private static RosterGroup groupOf(RosterEntry row) {
+		return new RosterGroup(row.getRosterGroup(), row.getProjectId());
+	}
+
 	private static String groupType(RosterEntry row) {
+		if (row.getRosterGroup() == NPD_LEAD_GROUP) {
+			return GROUP_NPD_LEAD;
+		}
 		if (row.getProjectId() == null) {
 			return GROUP_NO_PROJECT;
 		}

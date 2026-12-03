@@ -85,6 +85,19 @@ class AssignmentCandidatesControllerTest {
 			.jsonPath("$.page.totalElements").isEqualTo(3);
 	}
 
+	/** SCRUM-242: an NPD lead without project is a candidate, but not «Sin proyecto»: not first, not counted. */
+	@Test
+	void doesNotCountTheNpdLeadsAsWithoutProject() {
+		insertEmployee("6", "Beto Lider", "ACTIVO", null);
+		jdbc.sql("UPDATE employee SET is_npd_lead = true WHERE code = 'AC6'").update();
+
+		get(ADMIN, "").expectStatus()
+			.isOk()
+			.expectBody()
+			.jsonPath("$.items[*].name").isEqualTo(List.of("Ana Abrego", "Zoe Castillo", "Beto Lider", "Héctor Zúñiga"))
+			.jsonPath("$.withoutProject").isEqualTo(2);
+	}
+
 	/** The search ignores case and accents; the order holds across pages and the count covers them all. */
 	@Test
 	void searchesAndPages() {
