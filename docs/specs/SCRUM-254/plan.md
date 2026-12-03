@@ -15,8 +15,8 @@ origin/develop...HEAD`) and keeps the current frontend working. What and why: [s
 | 4b | `feature/SCRUM-254-timeline-filters` | Timeline filters and counts per type (decision 1). | 140 | PR 4a | In review ([#153](https://github.com/SUCCESS-NPD-InfosGroup-team/NPD-RP-Backend/pull/153)) |
 | 5a | `feature/SCRUM-254-timeline-mapper` | Entry DTOs, `TimelineMapper` and `CatalogService.names` (decisions 3, 4). | 324 | PR 4b | In review ([#154](https://github.com/SUCCESS-NPD-InfosGroup-team/NPD-RP-Backend/pull/154)) |
 | 5b | `feature/SCRUM-254-timeline-service` | Timeline read in the service layer (decision 3). | 372 | PR 5a | In review ([#155](https://github.com/SUCCESS-NPD-InfosGroup-team/NPD-RP-Backend/pull/155)) |
-| 6 | `feature/SCRUM-254-timeline-summary-service` | Summary read in the service layer (decision 3, summary). | 285 | PR 5b | In review |
-| 7 | `feature/SCRUM-254-timeline-endpoints` | `TimelineController` with both endpoints, OpenAPI and the new message (decisions 3, 5). | ~350 | PR 6 | Pending |
+| 6 | `feature/SCRUM-254-timeline-summary-service` | Summary read in the service layer (decision 3, summary). | 285 | PR 5b | In review ([#156](https://github.com/SUCCESS-NPD-InfosGroup-team/NPD-RP-Backend/pull/156)) |
+| 7 | `feature/SCRUM-254-timeline-endpoints` | `TimelineController` with both endpoints, OpenAPI and the new message (decisions 3, 5). | 311 | PR 6 | In review |
 
 PRs 4 and 5 passed 400 lines, so each is split in two (a, b). From 4a on, each PR is stacked on the previous one.
 
