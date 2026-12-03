@@ -9,6 +9,9 @@ public enum MailProvider {
 	LOG,
 
 	/** SMTP server of {@code spring.mail.*}: Mailpit in the local stack. */
-	SMTP
+	SMTP,
+
+	/** Resend HTTP API: production on Railway, which blocks outgoing SMTP. */
+	RESEND
 
 }

@@ -121,15 +121,17 @@ app.mail.from=${MAIL_FROM:operaciones.npd@infosgroup.com}
 app.mail.from-name=NPD Planner
 # Base of the links in the e-mails (button «Ver en NPD Planner»)
 app.mail.frontend-url=${APP_FRONTEND_URL:}
-# Resend (only with provider=resend)
+# Resend (only with provider=resend); base URL and timeouts have defaults in ResendProperties
 app.mail.resend.api-key=${RESEND_API_KEY:}
 # SMTP (only with provider=smtp): Spring Boot's own settings
 spring.mail.host=${SMTP_HOST:localhost}
 spring.mail.port=${SMTP_PORT:1025}
 ```
 
-`NoticeMailProperties` is a `@Validated` record: with `provider=resend` and an empty API key, or an invalid
-`from` address, the application does not start (same rule as the Keycloak secret).
+`NoticeMailProperties` is a `@Validated` record: with an invalid `from` address the application does not
+start. The Resend settings are a record of their own, `ResendProperties` (`app.mail.resend.*`: API key,
+base URL, connect and read timeouts with defaults), so the SMTP provider and its tests do not change; with
+`provider=resend` and an empty API key the application does not start (same rule as the Keycloak secret).
 
 **Outside the repository**
 

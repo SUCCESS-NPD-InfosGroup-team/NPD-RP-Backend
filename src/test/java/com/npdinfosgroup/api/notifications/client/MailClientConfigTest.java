@@ -51,6 +51,25 @@ class MailClientConfigTest {
 				.hasMessageContaining("spring.mail.host"));
 	}
 
+	/** {@code resend} with its API key uses the Resend API. */
+	@Test
+	void resendProviderUsesTheResendApi() {
+		context.withPropertyValues("app.mail.provider=resend", "app.mail.resend.api-key=re_test_123")
+			.run(started -> assertThat(started).hasNotFailed()
+				.getBean(EmailSender.class)
+				.isInstanceOf(ResendEmailSender.class));
+	}
+
+	/** {@code resend} without an API key does not start. */
+	@Test
+	void resendProviderNeedsAnApiKey() {
+		context.withPropertyValues("app.mail.provider=resend")
+			.run(started -> assertThat(started).hasFailed()
+				.getFailure()
+				.rootCause()
+				.hasMessageContaining("RESEND_API_KEY"));
+	}
+
 	/** A sender that is not an e-mail address, or no provider, stops the startup. */
 	@Test
 	void invalidSettingsDoNotStart() {
