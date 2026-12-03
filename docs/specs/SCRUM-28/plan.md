@@ -5,9 +5,9 @@ How: [design.md](design.md).
 
 | # | Branch | Depends on | Estimate | Status |
 |---|--------|------------|----------|--------|
-| 0 | `docs/SCRUM-28-email-module-spec` | — | docs (~260) | Pending |
-| 1a | `feature/SCRUM-28-email-message` | PR 0 | 370 | Pending |
-| 1b | `feature/SCRUM-28-smtp-mailpit` | PR 1a | 285 | Pending |
+| 0 | `docs/SCRUM-28-email-module-spec` | — | docs (~270) | In review |
+| 1a | `feature/SCRUM-28-email-message` | PR 0 | 399 | Merged ([#137](https://github.com/SUCCESS-NPD-InfosGroup-team/NPD-RP-Backend/pull/137)) |
+| 1b | `feature/SCRUM-28-smtp-mailpit` | PR 1a | 287 | Merged ([#139](https://github.com/SUCCESS-NPD-InfosGroup-team/NPD-RP-Backend/pull/139)) |
 | 2 | `feature/SCRUM-28-resend-sender` | PR 1a | ~250 | Pending |
 | 3 | `feature/SCRUM-28-notice-layout` | PR 1a | ~300 | Pending |
 
