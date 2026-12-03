@@ -50,15 +50,6 @@ public enum ErrorCode {
 	/** The change would leave no active Operations administrator; nothing was changed. */
 	LAST_OPERATIONS_ADMINISTRATOR(HttpStatus.CONFLICT),
 
-	/** The user is an NPD lead without an employee record, a data error: the account must be deleted. */
-	NPD_LEAD_WITHOUT_EMPLOYEE(HttpStatus.CONFLICT),
-
-	/**
-	 * The record of a former NPD lead is on Baja for another reason, so the user cannot come back to the
-	 * role ({@code reason} {@code TERMINATED}).
-	 */
-	EMPLOYEE_NOT_LINKABLE(HttpStatus.CONFLICT),
-
 	/**
 	 * The N° de empleado or the email of a new NPD lead belongs to an employee: the {@code reason} property
 	 * says whether they are already an NPD lead, are not one, or are on Baja. Nothing was created.
