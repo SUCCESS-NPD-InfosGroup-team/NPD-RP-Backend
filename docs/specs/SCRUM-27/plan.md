@@ -8,10 +8,10 @@ How: [design.md](design.md).
 | 0 | `docs/SCRUM-27-notice-job-spec` | — | docs (~330) | Merged ([#136](https://github.com/SUCCESS-NPD-InfosGroup-team/NPD-RP-Backend/pull/136)) |
 | 1 | `feature/SCRUM-27-notice-log` | PR 0 | 309 | Merged ([#140](https://github.com/SUCCESS-NPD-InfosGroup-team/NPD-RP-Backend/pull/140)) |
 | 2 | `feature/SCRUM-27-notice-delivery` | PR 1, SCRUM-28 PR 1a | 354 | Merged ([#141](https://github.com/SUCCESS-NPD-InfosGroup-team/NPD-RP-Backend/pull/141)) |
-| 3a | `feature/SCRUM-27-run-record` | PR 2, SCRUM-28 PR 3 | ~250 | In review |
-| 3b | `feature/SCRUM-27-notice-run` | PR 3a | ~370 | Pending |
-| 3c | `feature/SCRUM-27-notice-job` | PR 3b | ~250 | Pending |
-| 4 | `feature/SCRUM-27-manual-run` | PR 3b | ~220 | Pending |
+| 3a | `feature/SCRUM-27-run-record` | PR 2, SCRUM-28 PR 3 | 280 | Merged ([#143](https://github.com/SUCCESS-NPD-InfosGroup-team/NPD-RP-Backend/pull/143)) |
+| 3b | `feature/SCRUM-27-notice-run` | PR 3a | 356 | Merged ([#144](https://github.com/SUCCESS-NPD-InfosGroup-team/NPD-RP-Backend/pull/144)) |
+| 3c | `feature/SCRUM-27-notice-job` | PR 3b | 203 | Merged ([#145](https://github.com/SUCCESS-NPD-InfosGroup-team/NPD-RP-Backend/pull/145)) |
+| 4 | `feature/SCRUM-27-manual-run` | PR 3b | ~250 | In review |
 
 After PR 3c the notice stories (SCRUM-194, SCRUM-243, SCRUM-244) only add a `NoticeRule` bean each. PR 4
 is needed by the E2E notifications test (SCRUM-270).
@@ -64,4 +64,4 @@ Design: Decisions 1 and 4 (catch-up).
 Design: Decision 5.
 
 - `NoticeRunController`, `NoticeRunResponse`, the route in `SecurityConfig`, its OpenAPI description.
-- Tests: `NoticeRunControllerTest`.
+- Tests: `NoticeRunControllerTest`, `NoticeRunControllerDisabledTest`.

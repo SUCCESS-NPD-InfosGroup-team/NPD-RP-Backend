@@ -62,6 +62,8 @@ class SecurityConfig {
 				.requestMatchers(HttpMethod.GET, "/api/*/planner/projects/*/candidates").hasRole(operationsAdministrator)
 				.requestMatchers(HttpMethod.POST, "/api/*/planner/projects/*/members", "/api/*/planner/projects/*/members/removal")
 					.hasRole(operationsAdministrator)
+				// Manual run of the e-mail notices; the route only exists in dev mode (SCRUM-27)
+				.requestMatchers(HttpMethod.POST, "/api/*/notifications/runs").hasRole(operationsAdministrator)
 				.requestMatchers(HttpMethod.GET, "/api/*/history/resources/*/audit-log").hasRole(operationsAdministrator)
 				// "Último cambio" belongs to the resource detail panel, which every role sees
 				.requestMatchers(HttpMethod.GET, "/api/*/history/resources/*/last-change").hasAnyRole(Role.realmNames())
