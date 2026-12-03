@@ -12,8 +12,8 @@ frontend working. What and why: [spec.md](spec.md). How: [design.md](design.md).
 | 4 | `feature/SCRUM-242-npd-lead-situation` | V15 with the situation `LIDER_NPD`, its roster group and the "Sin proyecto" counts, row `npdLead` (decision 5). | ~300 | PR 3 | In review ([#130](https://github.com/SUCCESS-NPD-InfosGroup-team/NPD-RP-Backend/pull/130)) |
 | 5a | `feature/SCRUM-242-usuarios-no-link` | User edit no longer links an existing employee (`linkEmployeeId`, `EXISTING_NPD_LEAD_EMPLOYEE`), with that code and its tests (decision 6). | ~300 | PR 4 | In review ([#131](https://github.com/SUCCESS-NPD-InfosGroup-team/NPD-RP-Backend/pull/131)) |
 | 5b | `feature/SCRUM-242-usuarios-npd-lead` | Nobody changes to `npd-leader`; leaving it unlinks the record without Baja (decision 6, CA-U1 to CA-U3). | ~300 | PR 5a | In review ([#132](https://github.com/SUCCESS-NPD-InfosGroup-team/NPD-RP-Backend/pull/132)) |
-| 5c | `feature/SCRUM-242-npd-lead-dead-code` | Removal of the registration code left unused by PR 5b. | ~300 | PR 5b | In progress |
-| 6 | `feature/SCRUM-242-role-change-baja` | A Baja by "Cambio de rol" can come back in Recursos (CA-U4). | ~100 | PR 5c | Pending |
+| 5c | `feature/SCRUM-242-npd-lead-dead-code` | Removal of the registration code left unused by PR 5b. | ~300 | PR 5b | In review ([#133](https://github.com/SUCCESS-NPD-InfosGroup-team/NPD-RP-Backend/pull/133)) |
+| 6 | `feature/SCRUM-242-role-change-baja` | A Baja by "Cambio de rol" can come back in Recursos (CA-U4). | ~100 | PR 5c | In review ([#134](https://github.com/SUCCESS-NPD-InfosGroup-team/NPD-RP-Backend/pull/134)) |
 
 PRs 3 to 6 are stacked, each on the previous one, so they merge in order without conflicts. PR 5 passed
 400 lines (most of it deletions of code and tests), so it is split in three: 5a, 5b and 5c.
