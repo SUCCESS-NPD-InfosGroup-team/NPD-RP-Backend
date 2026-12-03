@@ -12,6 +12,7 @@ import com.npdinfosgroup.api.history.dto.response.DateRange;
 import com.npdinfosgroup.api.history.dto.response.TimelineCounts;
 import com.npdinfosgroup.api.history.dto.response.TimelineEntryResponse;
 import com.npdinfosgroup.api.history.dto.response.TimelineResponse;
+import com.npdinfosgroup.api.history.dto.response.TimelineSummaryResponse;
 import com.npdinfosgroup.api.history.persistence.entity.HistoryEntry;
 import com.npdinfosgroup.api.history.persistence.entity.HistoryEntryType;
 import com.npdinfosgroup.api.history.persistence.query.HistoryEntrySpecifications;
@@ -112,6 +113,21 @@ public class TimelineQueryService {
 		return new TimelineResponse(items,
 				new PageInfo(page.getNumber(), page.getSize(), page.getTotalElements(), page.getTotalPages()), range,
 				countsOf(repository.countByType(employeeId, range.from(), range.to())));
+	}
+
+	/**
+	 * The side summary of a collaborator's history (CA-08): probation evaluation, last evaluation, totals
+	 * and the current role. It always covers the whole history, whatever the timeline filters are.
+	 *
+	 * @param employeeId employee id
+	 * @return the summary; totals at 0 and {@code null} dates without entries
+	 * @throws com.npdinfosgroup.api.shared.exception.NotFoundException if the employee does not exist
+	 */
+	@Transactional(readOnly = true)
+	public TimelineSummaryResponse findSummary(long employeeId) {
+		ResourceResponse employee = resources.get(employeeId);
+		return mapper.toSummary(repository.findByEmployeeIdOrderByEventDateDescIdDesc(employeeId), employee,
+				catalogs.names(Catalog.TALENT_REVIEWS));
 	}
 
 	private DateRange rangeOf(TimelineCriteria criteria, LocalDate hireDate) {
