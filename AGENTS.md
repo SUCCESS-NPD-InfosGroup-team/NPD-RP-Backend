@@ -65,9 +65,7 @@ Expected flow: `web → service → persistence`. Controllers do not access repo
 | Module          | Purpose | Packages |
 |-----------------|---------|----------|
 | `planner`       | Core: the data migrated from the Excel. `importer` loads the existing Excel. | `web`, `service` (+`mapper`, `validator`), `persistence` (`entity`, `repository`, `query`), `dto` (`request`, `response`), `importer` |
-| `insights`      | Statistical analysis and, if confirmed, the ML model. | `web`, `service`, `persistence`, `dto`, `client`, `job` |
 | `reports`       | Report generation, including scheduled reports. | `web`, `service`, `persistence`, `dto`, `job` |
-| `export`        | Data export to files. `writer` produces the output format. | `web`, `service`, `dto`, `writer` |
 | `notifications` | Automatic notifications (event-driven or scheduled). | `web`, `service`, `persistence`, `dto`, `client`, `job`, `listener` |
 | `history`       | Change history of the data. | `web`, `service`, `persistence`, `dto`, `listener` |
 | `access`        | Users, permissions and which data each one can see (`visibility`). | `web`, `service`, `persistence`, `dto`, `client`, `visibility` |
@@ -125,7 +123,7 @@ It is **mandatory** for an AI agent to **never commit before the developer has r
 
 Controller routes include the name of their module. For example, a controller in the `planner` module serves `/api/v1/planner/projects` to get the projects.
 
-Module names: `planner|history|insights|reports|export|access|notifications`.
+Module names: `planner|history|reports|access|notifications`.
 
 ### Spring Boot guidelines
 
