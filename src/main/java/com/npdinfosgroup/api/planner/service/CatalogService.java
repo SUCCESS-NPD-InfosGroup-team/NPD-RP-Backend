@@ -4,6 +4,7 @@ import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.stream.Collectors;
 
 import com.npdinfosgroup.api.planner.dto.response.CodeLabel;
 import com.npdinfosgroup.api.planner.dto.response.IdName;
@@ -90,6 +91,20 @@ public class CatalogService {
 	 */
 	public Optional<Boolean> findActive(Catalog catalog, Number id) {
 		return repositories.get(catalog).findActiveById(id.longValue());
+	}
+
+	/**
+	 * The names of every value of a catalog, active or not, for data that keeps pointing to a value after
+	 * it is deactivated (for example, an old evaluation and its Talent Review).
+	 *
+	 * @param catalog catalog
+	 * @return the name of each value by id
+	 */
+	@Transactional(readOnly = true)
+	public Map<Long, String> names(Catalog catalog) {
+		List<? extends CatalogEntity> values = repositories.get(catalog).findAll();
+		return values.stream()
+			.collect(Collectors.toUnmodifiableMap(value -> value.getId().longValue(), CatalogEntity::getName));
 	}
 
 	/**
