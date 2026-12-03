@@ -157,7 +157,7 @@ and Guest gets 403 (CA-05).
 |-----------|------|---------|-------|
 | `type` | `EVALUATION`, `RECOGNITION`, `INCIDENT`, `ROLE_CHANGE` | all ("Todos") | Another value → 400 `INVALID_REQUEST` (Spring's type conversion). |
 | `from` | `yyyy-MM-dd` | the employee's hire date | Included. |
-| `to` | `yyyy-MM-dd` | today (business time zone, `Clock`) | Included. |
+| `to` | `yyyy-MM-dd` | today (business time zone, `Clock`), or the hire date if it is later | Included. |
 | `page`, `size` | int | `0`, `25` (max 100) | The application's pageable defaults. `sort` is ignored. |
 
 Order (CA-02): `eventDate` desc, then `id` desc (last logged first). The dates are whole days, so the

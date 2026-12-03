@@ -13,8 +13,8 @@ origin/develop...HEAD`) and keeps the current frontend working. What and why: [s
 | 3 | `feature/SCRUM-254-history-entry-table` | V18: table `history_entry` and the "Rol inicial" backfill (design decisions 1, 2). | 302 | PR 2 | Merged ([#151](https://github.com/SUCCESS-NPD-InfosGroup-team/NPD-RP-Backend/pull/151)) |
 | 4a | `feature/SCRUM-254-history-entry-repository` | Entity, enums, repository with the whole history of a person (decision 1). | 399 | PR 3 | In review ([#152](https://github.com/SUCCESS-NPD-InfosGroup-team/NPD-RP-Backend/pull/152)) |
 | 4b | `feature/SCRUM-254-timeline-filters` | Timeline filters and counts per type (decision 1). | 140 | PR 4a | In review ([#153](https://github.com/SUCCESS-NPD-InfosGroup-team/NPD-RP-Backend/pull/153)) |
-| 5a | `feature/SCRUM-254-timeline-mapper` | Entry DTOs, `TimelineMapper` and `CatalogService.names` (decisions 3, 4). | 324 | PR 4b | In review |
-| 5b | `feature/SCRUM-254-timeline-service` | Timeline read in the service layer (decision 3). | ~370 | PR 5a | Pending |
+| 5a | `feature/SCRUM-254-timeline-mapper` | Entry DTOs, `TimelineMapper` and `CatalogService.names` (decisions 3, 4). | 324 | PR 4b | In review ([#154](https://github.com/SUCCESS-NPD-InfosGroup-team/NPD-RP-Backend/pull/154)) |
+| 5b | `feature/SCRUM-254-timeline-service` | Timeline read in the service layer (decision 3). | 372 | PR 5a | In review |
 | 6 | `feature/SCRUM-254-timeline-summary-service` | Summary read in the service layer (decision 3, summary). | ~320 | PR 5b | Pending |
 | 7 | `feature/SCRUM-254-timeline-endpoints` | `TimelineController` with both endpoints, OpenAPI and the new message (decisions 3, 5). | ~350 | PR 6 | Pending |
 
