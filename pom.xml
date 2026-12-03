@@ -74,6 +74,11 @@
 			<groupId>org.springframework.boot</groupId>
 			<artifactId>spring-boot-starter-validation</artifactId>
 		</dependency>
+		<!-- E-mail notices (SCRUM-28): Jakarta Mail addresses and, later, SMTP to Mailpit -->
+		<dependency>
+			<groupId>org.springframework.boot</groupId>
+			<artifactId>spring-boot-starter-mail</artifactId>
+		</dependency>
 		<!-- Validates the Keycloak access token (JWT) of every API call -->
 		<dependency>
 			<groupId>org.springframework.boot</groupId>
