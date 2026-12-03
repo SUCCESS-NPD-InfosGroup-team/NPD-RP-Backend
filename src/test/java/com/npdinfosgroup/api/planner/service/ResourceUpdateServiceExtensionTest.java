@@ -81,7 +81,7 @@ class ResourceUpdateServiceExtensionTest {
 	void savesTheNewEndDate() {
 		ResourceResponse response = mock();
 		when(audit.recordChanges(eq("employee"), eq(7L), any(), any(), eq("mperez"))).thenReturn(1);
-		when(mapper.toResponse(eq(employee), any(), eq("mperez"))).thenReturn(response);
+		when(mapper.toResponse(eq(employee), any(), eq("mperez"), anyLong())).thenReturn(response);
 
 		assertThat(service.extendEndDate(command)).isSameAs(response);
 

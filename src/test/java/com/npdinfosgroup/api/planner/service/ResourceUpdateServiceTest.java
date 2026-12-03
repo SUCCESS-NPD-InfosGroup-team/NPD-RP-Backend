@@ -2,6 +2,7 @@ package com.npdinfosgroup.api.planner.service;
 
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
@@ -48,7 +49,7 @@ class ResourceUpdateServiceTest {
 
 	private final UpdateResourceCommand command = new UpdateResourceCommand(7, new UpdateResourceRequest("1045",
 			"Ana Torres", null, null, 1L, null, null, (short) 1, (short) 1, null, LocalDate.of(2026, 8, 3), false,
-			"ACTIVO", null, null, 2), "mperez");
+			"ACTIVO", null, null, null, 2), "mperez");
 
 	/** The stored record has the version that was read, and the request is valid. */
 	@BeforeEach
@@ -57,7 +58,7 @@ class ResourceUpdateServiceTest {
 		employee.setId(7L);
 		employee.setVersion(2);
 		when(employees.findDetailedById(7L)).thenReturn(Optional.of(employee));
-		when(validator.validateUpdate(anyLong(), any(), any(), any())).thenReturn((short) 1);
+		when(validator.validateUpdate(anyLong(), any(), any(), anyBoolean())).thenReturn((short) 1);
 	}
 
 	/**
@@ -72,7 +73,7 @@ class ResourceUpdateServiceTest {
 			.thenReturn(Optional.of(new AuditChange("jrios", savedAt, "CREATE", List.of("name"))));
 		UpdateResourceCommand stale = new UpdateResourceCommand(7, new UpdateResourceRequest("1045", "Ana Torres",
 				null, null, 1L, null, null, (short) 1, (short) 1, null, LocalDate.of(2026, 8, 3), false, "ACTIVO",
-				null, null, 1), "mperez");
+				null, null, null, 1), "mperez");
 
 		assertThatThrownBy(() -> service.update(stale)).isInstanceOf(ApiException.class)
 			.extracting(ex -> ((ApiException) ex).getProperties())

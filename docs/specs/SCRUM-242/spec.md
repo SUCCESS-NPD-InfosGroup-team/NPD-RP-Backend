@@ -74,17 +74,18 @@ The NPD lead **does not use the platform**: no user, no password, no system emai
 
 ### Not counted as "Sin proyecto"
 
-Decision of 2026-12-02: an NPD lead without a project keeps the situation **Sin proyecto** in the record,
-the list and the situation filter, but is **left out of the counts**:
+Decision of 2026-12-02 (changed the same day, after reviewing the first option): an NPD lead without a
+project has a situation of their own, **Líder NPD** (`LIDER_NPD`), instead of Sin proyecto. So they are
+left out of every "Sin proyecto" view and count, all consistent:
 
+- the situation of the record, the list, the export and the situation filter;
+- the "Sin proyecto" group of the roster and its total: NPD leads without project get a group of their own,
+  after the projects;
 - the KPI "Colaboradores sin proyecto" of Proyectos;
-- the total of the "Sin proyecto" group of the roster;
 - `withoutProject` of "Agregar colaboradores", where they are no longer listed first (they stay
   candidates, with the others that already have a project).
 
-Accepted inconsistency: the "Sin proyecto" group of the roster can show more rows than its total (the NPD
-leads appear in it but are not counted), and filtering by situation "Sin proyecto" also returns them. The
-frontend marks those rows with the "Líder NPD" tag.
+An NPD lead with a project has the situation of any collaborator (Asignado, Pendiente de confirmación).
 
 ## Scope
 
@@ -93,7 +94,7 @@ frontend marks those rows with the "Líder NPD" tag.
 - The NPD lead registration operation (CA-16 to CA-20).
 - The mark and the number of collaborators in reading and editing a resource (CA-11 to CA-13).
 - The stricter lead check on edit (CA-11) and on "Agregar colaboradores", which uses the same rule.
-- The three "Sin proyecto" counts.
+- The situation `LIDER_NPD` and the "Sin proyecto" counts.
 - Usuarios: CA-U1 to CA-U4.
 - The OpenAPI description of the new and changed endpoints and the Spanish messages of the new errors.
 
@@ -112,6 +113,7 @@ frontend marks those rows with the "Líder NPD" tag.
 
 None. Resolved while writing it (2026-12-02):
 
-1. **"Sin proyecto"**: only left out of the counts, keeping the situation (see above).
+1. **"Sin proyecto"**: a situation of their own, `LIDER_NPD` (see above). The first option (keep
+   `SIN_PROYECTO` and only leave them out of the counts) was dropped: the group total would not match its rows.
 2. **Lead no longer marked (CA-11)**: always rejected on save, even if it does not change.
 3. **Usuarios**: included in this story (CA-U1 to CA-U4).

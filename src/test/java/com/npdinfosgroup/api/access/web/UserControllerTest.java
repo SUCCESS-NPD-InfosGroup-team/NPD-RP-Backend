@@ -134,7 +134,7 @@ class UserControllerTest {
 			.expectBody()
 			.jsonPath("$.errors[*].field").isEqualTo(List.of("role"))
 			.jsonPath("$.errors[0].code").isEqualTo("ROLE_NOT_ASSIGNABLE")
-			.jsonPath("$.errors[0].message").isEqualTo("Por ahora el rol de líder NPD no se puede asignar desde aquí.");
+			.jsonPath("$.errors[0].message").isEqualTo("Los líderes NPD no usan la plataforma: regístralos en Recursos.");
 
 		verifyNoInteractions(keycloak);
 		assertThat(jdbc.sql("SELECT count(*) FROM app_user").query(Long.class).single()).isZero();

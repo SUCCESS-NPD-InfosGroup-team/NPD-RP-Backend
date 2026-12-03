@@ -199,8 +199,11 @@ class ResourceController {
 			auditoría, por ejemplo `assignment.project`), y no se guarda nada: hay que recargar el registro.
 			- Mismas reglas que el registro: obligatorios `name`, `positionId`, `status` (y los demás \
 			marcados en el esquema); `leaderId` solo con proyecto; el rol en el cliente es opcional.
-			- Un `leaderId` nuevo debe ser un líder NPD de `GET /api/v1/planner/resources/npd-leads` \
-			(`NOT_NPD_LEADER`); se puede guardar el líder actual aunque ya no lo sea.
+			- `leaderId` debe ser un líder NPD de `GET /api/v1/planner/resources/npd-leads` \
+			(`NOT_NPD_LEADER`), también el líder actual: si ya no está marcado hay que elegir otro. El GET \
+			lo indica con `assignment.leaderNpdLead = false`.
+			- `npdLead` marca o desmarca «Es Líder NPD» (`null` lo deja como está). Marcar a alguien de \
+			Baja da `TERMINATED_NPD_LEAD`. Desmarcar no cambia a sus colaboradores (`collaborators` del GET).
 			- `assignment.endDate` no puede haber pasado, o va `indefinite = true`.
 			- Una persona tiene un solo proyecto: otro `assignment.projectId` la mueve a ese proyecto. \
 			`assignment = null` la deja «Sin proyecto».
@@ -209,8 +212,8 @@ class ResourceController {
 			- Con `status = BAJA` son obligatorios `termination.date` (no antes de `hireDate`) y \
 			`termination.reasonId`, y la persona sale de su proyecto aunque llegue `assignment`.
 			- Un registro de Baja por «Cambio de rol» (su usuario dejó de ser líder NPD) conserva ese \
-			motivo, que no se puede elegir a mano, y no puede volver a `ACTIVO` ni `LICENCIA` aquí \
-			(`ROLE_CHANGE_TERMINATION` en `status`): vuelve al cambiar su rol a líder NPD en Usuarios.
+			motivo mientras siga de Baja; no se puede elegir a mano. Puede volver a `ACTIVO` o `LICENCIA` \
+			como cualquier Baja (SCRUM-242).
 			- Se guarda todo o nada. Cada campo que cambia queda en la auditoría (quién, cuándo, valor \
 			anterior y nuevo); si no cambia nada, no se guarda nada y la `version` sigue igual.
 			- Todos los errores de validación llegan juntos en `errors`.""")
@@ -218,7 +221,7 @@ class ResourceController {
 	@ApiResponse(responseCode = "400", description = """
 			Uno o más campos inválidos (`VALIDATION_FAILED`, detalle en `errors`;
 			el líder puede dar `SELF_LEADER`, `UNKNOWN_ID`, `INACTIVE_LEADER` o `NOT_NPD_LEADER`; \
-			`status`, `ROLE_CHANGE_TERMINATION`)""",
+			`npdLead`, `TERMINATED_NPD_LEAD`)""",
 			content = @Content(mediaType = PROBLEM_JSON, schema = @Schema(implementation = ProblemDetail.class)))
 	@ApiResponse(responseCode = "401", description = "Sin token o token inválido (`UNAUTHORIZED`)",
 			content = @Content(mediaType = PROBLEM_JSON, schema = @Schema(implementation = ProblemDetail.class)))

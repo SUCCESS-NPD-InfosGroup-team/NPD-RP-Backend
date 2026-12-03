@@ -2,6 +2,7 @@ package com.npdinfosgroup.api.access.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.tuple;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
@@ -14,7 +15,6 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
-import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -30,8 +30,6 @@ import com.npdinfosgroup.api.access.persistence.entity.AppUserState;
 import com.npdinfosgroup.api.access.persistence.repository.AppUserRepository;
 import com.npdinfosgroup.api.access.service.validator.UpdateUserRequestValidator;
 import com.npdinfosgroup.api.history.service.AuditService;
-import com.npdinfosgroup.api.planner.dto.request.NewNpdLeadCommand;
-import com.npdinfosgroup.api.planner.dto.request.NpdLeadEmployeeRequest;
 import com.npdinfosgroup.api.planner.service.NpdLeadEmployeeService;
 import com.npdinfosgroup.api.shared.exception.ApiException;
 import com.npdinfosgroup.api.shared.exception.ErrorCode;
@@ -54,9 +52,6 @@ class UserEditServiceTest {
 	private static final long ID = 7L;
 
 	private static final String ACTOR = "admin@example.com";
-
-	private static final NpdLeadEmployeeRequest EMPLOYEE = new NpdLeadEmployeeRequest("1105", (short) 1, 3L, (short) 2,
-			LocalDate.of(2026, 3, 3), "ACTIVO");
 
 	private static final UUID KEYCLOAK_ID = UUID.fromString("5f0c2b8e-1d2a-4c3b-9e4f-6a7b8c9d0e1f");
 
@@ -147,53 +142,53 @@ class UserEditServiceTest {
 		assertThatThrownBy(() -> service.update(command("Ana", Role.GUEST))).isInstanceOf(NotFoundException.class);
 	}
 
-	/** CA-13: an NPD lead without employee record cannot be edited, not even its name. */
+	/** SCRUM-242 CA-U1: nobody is changed to NPD lead; the role is reported with the other fields. */
 	@Test
-	void rejectsAnNpdLeadWithoutEmployeeRecord() {
-		when(users.findById(ID)).thenReturn(Optional.of(user("Ana Ríos", "npd-leader", AppUserState.ACTIVE)));
-		when(validator.validate(any())).thenReturn(Role.NPD_LEADER);
-
-		assertThatThrownBy(() -> service.update(command("Ana María", Role.NPD_LEADER)))
-			.isInstanceOfSatisfying(ApiException.class,
-					ex -> assertThat(ex.getCode()).isEqualTo(ErrorCode.NPD_LEAD_WITHOUT_EMPLOYEE));
-		verifyNoInteractions(keycloak);
-	}
-
-	/**
-	 * CA-10: a user without employee record becomes NPD lead: the record is registered with the user's
-	 * new name and email, and linked.
-	 */
-	@Test
-	void registersTheRecordOfANewNpdLead() {
-		AppUser locked = given(user("Ana Ríos", "guest", AppUserState.ACTIVE));
-		when(npdLeads.register(any())).thenReturn(42L);
-
-		service.update(new UpdateUserCommand(ID, new UpdateUserRequest(0, "Ana María", "npd-leader", EMPLOYEE, null), ACTOR));
-
-		NewNpdLeadCommand lead = new NewNpdLeadCommand(EMPLOYEE, "Ana María", "ana@example.com", ACTOR);
-		verify(npdLeads).problemsOf(lead);
-		verify(npdLeads).register(lead);
-		verify(npdLeads, never()).rename(anyLong(), any(), any());
-		assertThat(locked.getEmployeeId()).isEqualTo(42L);
-		verify(audit).recordChanges(eq("app_user"), eq(ID), any(), eq(Map.of("fullName", "Ana María", "role",
-				"npd-leader", "employeeId", "42")), eq(ACTOR));
-	}
-
-	/** CA-10: the employee errors come with the user's, before anything is called. */
-	@Test
-	void reportsTheEmployeeErrorsWithTheUserOnes() {
+	void rejectsTheChangeToNpdLead() {
 		when(users.findById(ID)).thenReturn(Optional.of(user("Ana Ríos", "guest", AppUserState.ACTIVE)));
 		when(validator.validate(any()))
 			.thenThrow(new ValidationException("user", List.of(FieldProblem.of("fullName", FieldErrorCode.TOO_LONG))));
-		when(npdLeads.problemsOf(any()))
-			.thenReturn(List.of(FieldProblem.of("employee.genderId", FieldErrorCode.REQUIRED)));
 
-		assertThatThrownBy(() -> service.update(new UpdateUserCommand(ID,
-				new UpdateUserRequest(0, "Ana", "npd-leader", EMPLOYEE, null), ACTOR)))
+		assertThatThrownBy(() -> service.update(command("Ana", Role.NPD_LEADER)))
 			.isInstanceOfSatisfying(ValidationException.class, ex -> assertThat(ex.getProblems())
-				.extracting(FieldProblem::field)
-				.containsExactly("fullName", "employee.genderId"));
-		verifyNoInteractions(keycloak);
+				.extracting(FieldProblem::field, FieldProblem::code)
+				.containsExactly(tuple("fullName", FieldErrorCode.TOO_LONG),
+						tuple("role", FieldErrorCode.ROLE_NOT_ASSIGNABLE)));
+		verifyNoInteractions(keycloak, npdLeads);
+	}
+
+	/** SCRUM-242 CA-U1: an NPD lead user created before keeps the role and is renamed with their record. */
+	@Test
+	void renamesAnNpdLeadUserWithTheirRecord() {
+		AppUser read = user("Ana Ríos", "npd-leader", AppUserState.ACTIVE);
+		read.setEmployeeId(42L);
+		AppUser locked = given(read);
+		locked.setEmployeeId(42L);
+
+		service.update(command("Ana María", Role.NPD_LEADER));
+
+		verify(npdLeads).rename(42L, "Ana María", ACTOR);
+		assertThat(locked.getEmployeeId()).isEqualTo(42L);
+	}
+
+	/**
+	 * SCRUM-242 CA-U2: leaving the NPD lead role unlinks the employee record and leaves it as it is: no
+	 * Baja, the mark stays and the collaborators keep their lead.
+	 */
+	@Test
+	void unlinksTheRecordWhenLeavingTheNpdLeadRole() {
+		AppUser read = user("Ana Ríos", "npd-leader", AppUserState.ACTIVE);
+		read.setEmployeeId(42L);
+		AppUser locked = given(read);
+		locked.setEmployeeId(42L);
+
+		service.update(command("Ana Ríos", Role.GUEST));
+
+		assertThat(locked.getEmployeeId()).isNull();
+		verifyNoInteractions(npdLeads);
+		verify(audit).recordChanges(eq("app_user"), eq(ID),
+				eq(Map.of("fullName", "Ana Ríos", "role", "npd-leader", "employeeId", "42")),
+				eq(Map.of("fullName", "Ana Ríos", "role", "guest")), eq(ACTOR));
 	}
 
 	/** CA-04: the last active administrator cannot lose the role; nothing reaches Keycloak. */
@@ -336,7 +331,7 @@ class UserEditServiceTest {
 	}
 
 	private UpdateUserCommand command(String fullName, Role role) {
-		return new UpdateUserCommand(ID, new UpdateUserRequest(0, fullName, role.realmName(), null, null), "admin@example.com");
+		return new UpdateUserCommand(ID, new UpdateUserRequest(0, fullName, role.realmName()), ACTOR);
 	}
 
 	/** Answers the first read and the locked one (another instance, as in a new transaction); returns the latter. */

@@ -106,7 +106,7 @@ public class ResourceRegistrationService {
 		long id = employee.getId();
 		// Loads what the database set: generated columns and the names of the related catalogs
 		employees.refresh(employee);
-		ResourceResponse response = mapper.toResponse(employee, queries.situationOf(id), command.actor());
+		ResourceResponse response = mapper.toResponse(employee, queries.situationOf(id), command.actor(), 0);
 		audit.recordCreation(ResourceQueryService.AUDIT_ENTITY, id, mapper.auditValues(response), command.actor());
 		log.info("Resource {} registered", id);
 		return response;

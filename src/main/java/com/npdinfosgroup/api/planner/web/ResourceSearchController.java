@@ -85,7 +85,7 @@ class ResourceSearchController {
 			@Parameter(description = "Solo este nivel") @RequestParam(required = false) Short level,
 			@Parameter(description = "Estados (ACTIVO, LICENCIA, BAJA); se puede repetir")
 			@RequestParam(name = "status", required = false) List<String> statuses,
-			@Parameter(description = "Situaciones (ASIGNADO, PENDIENTE_CONFIRMACION, SIN_PROYECTO); se puede repetir")
+			@Parameter(description = "Situaciones (ASIGNADO, PENDIENTE_CONFIRMACION, SIN_PROYECTO, LIDER_NPD); se puede repetir")
 			@RequestParam(name = "situation", required = false) List<String> situations,
 			@ParameterObject Pageable pageable) {
 		return ResponseEntity.ok(searchService.search(new ResourceSearchCriteria(text, clientId, projectId, leaderId,

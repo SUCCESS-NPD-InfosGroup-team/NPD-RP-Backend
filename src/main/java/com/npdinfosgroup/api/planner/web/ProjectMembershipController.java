@@ -109,7 +109,7 @@ class ProjectMembershipController {
 			repetir cualquiera de esos campos para cambiarlo solo para ella.
 			- Fecha final: la de la persona, si no la de `defaults`, si no la del contrato del proyecto; o \
 			`indefinite = true`. No puede haber pasado.
-			- El líder sigue las reglas de «Editar recurso»: uno nuevo debe ser líder NPD (`NOT_NPD_LEADER`).
+			- El líder sigue las reglas de «Editar recurso»: siempre un líder NPD, también el actual (`NOT_NPD_LEADER`).
 			- Quien venía de otro proyecto cambia de proyecto y pierde su contacto por cliente; la laptop se \
 			conserva si no se elige otra.
 			- Todo o nada: con un error no se guarda a nadie. Los errores de una persona traen `employeeId` e \

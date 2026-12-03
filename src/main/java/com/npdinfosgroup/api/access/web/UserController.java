@@ -143,16 +143,14 @@ class UserController {
 			- `fullName` (hasta 150 caracteres), `email` (hasta 254, también es el usuario) y `role` son \
 			obligatorios. Primero se informan todos los campos inválidos (400).
 			- `role` es uno de: `operations-administrator`, `customer-success`, `guest`. `npd-leader` se \
-			rechaza con `ROLE_NOT_ASSIGNABLE` **por ahora**: un líder NPD también necesita su registro de \
-			empleado para poder elegirlo como líder, y este endpoint solo crea el usuario. Se podrá crear \
-			con el registro de líderes NPD (HU-10, SCRUM-239).
+			rechaza con `ROLE_NOT_ASSIGNABLE`: los líderes NPD no usan la plataforma y se registran en \
+			Recursos (SCRUM-242).
 			- El usuario queda en estado `PENDING` hasta que use la plataforma por primera vez.
 			- Si el servicio de inicio de sesión falla, no queda nada creado y se puede reintentar (503).""")
 	@ApiResponse(responseCode = "201", description = "Usuario creado e invitación enviada; `Location` apunta a él")
 	@ApiResponse(responseCode = "400", description = """
-			Uno o más campos inválidos (`VALIDATION_FAILED`, detalle en `errors`), del usuario y de \
-			`employee` (`employee.<campo>`, mismos códigos que al registrar un recurso, como \
-			`EMPLOYEE_NUMBER_TAKEN`)""",
+			Uno o más campos inválidos (`VALIDATION_FAILED`, detalle en `errors`), como `role` \
+			`ROLE_NOT_ASSIGNABLE` con `npd-leader`""",
 			content = @Content(mediaType = PROBLEM_JSON, schema = @Schema(implementation = ProblemDetail.class)))
 	@ApiResponse(responseCode = "401", description = "Sin token o token inválido (`UNAUTHORIZED`)",
 			content = @Content(mediaType = PROBLEM_JSON, schema = @Schema(implementation = ProblemDetail.class)))
@@ -188,32 +186,21 @@ class UserController {
 			- `fullName` (obligatorio, hasta 150 caracteres) se guarda sin espacios al inicio ni al final, \
 			también en la cuenta de inicio de sesión. Primero se informan todos los campos inválidos (400).
 			- `role` es uno de: `operations-administrator`, `npd-leader`, `customer-success`, `guest`.
-			- **A `npd-leader`, sin registro de empleado:** `employee` es obligatorio (N°, género, posición, \
-			modalidad, fecha de inicio y estado `ACTIVO` o `LICENCIA`); sus errores van con los del usuario \
-			como `employee.<campo>`. Se crea su registro de empleado como líder NPD, sin proyecto ni líder, \
-			con el nombre y el correo del usuario. **Con registro (antiguo líder NPD):** `employee` se \
-			ignora y su registro vuelve de Baja a Activo, sin proyecto.
-			- **Si ya es empleado** (un empleado tiene su correo o el N° de `employee`): 409 \
-			`EXISTING_NPD_LEAD_EMPLOYEE` con `existingEmployee` para confirmar que es la misma persona; al \
-			confirmar, se reenvía con `linkEmployeeId` = `existingEmployee.id` y se vincula ese registro sin \
-			cambiarlo (solo se completa su correo si no tenía). Si ese empleado no es líder NPD, está de \
-			Baja o ya tiene usuario: 409 `EMPLOYEE_NOT_LINKABLE`.
-			- **De `npd-leader` a otro rol:** su registro de empleado pasa a Baja por «Cambio de rol» y \
-			deja su proyecto; sus colaboradores lo siguen teniendo como líder. La respuesta trae \
-			`employee.id` y `employee.collaborators` para ofrecer «Ver sus colaboradores».
-			- El nombre de un usuario con registro de empleado se cambia también en el registro.
-			- El rol solo cambia si el registro de empleado se guarda también: ambos o ninguno.
+			- **Nadie cambia a `npd-leader`** (SCRUM-242): los líderes NPD no usan la plataforma y se \
+			registran en Recursos. Elegirlo da 400 con `role` `ROLE_NOT_ASSIGNABLE`. Un líder NPD creado \
+			antes puede conservar el rol.
+			- **De `npd-leader` a otro rol:** el usuario se desvincula de su registro de empleado, que queda \
+			como está (estado y marca de líder NPD): sus colaboradores lo siguen teniendo como líder.
+			- El nombre de un usuario con registro de empleado se cambia también en el registro: ambos o \
+			ninguno.
 			- Al cambiar el rol se cierran las sesiones del usuario: su siguiente petición da 401 y vuelve a \
 			entrar con el nuevo rol. Cambiar solo el nombre no cierra sesiones.
 			- Guardar los mismos valores no cambia nada: no se audita y `version` sigue igual.
-			- Un `npd-leader` sin registro de empleado no se puede editar (`NPD_LEAD_WITHOUT_EMPLOYEE`): \
-			su cuenta se debe eliminar.
 			- Si el servicio de inicio de sesión falla, no queda nada cambiado y se puede reintentar (503).""")
 	@ApiResponse(responseCode = "200", description = "El usuario guardado, con su nueva `version`")
 	@ApiResponse(responseCode = "400", description = """
-			Uno o más campos inválidos (`VALIDATION_FAILED`, detalle en `errors`), del usuario y de \
-			`employee` (`employee.<campo>`, mismos códigos que al registrar un recurso, como \
-			`EMPLOYEE_NUMBER_TAKEN`)""",
+			Uno o más campos inválidos (`VALIDATION_FAILED`, detalle en `errors`), como `role` \
+			`ROLE_NOT_ASSIGNABLE` con `npd-leader`""",
 			content = @Content(mediaType = PROBLEM_JSON, schema = @Schema(implementation = ProblemDetail.class)))
 	@ApiResponse(responseCode = "401", description = "Sin token o token inválido (`UNAUTHORIZED`)",
 			content = @Content(mediaType = PROBLEM_JSON, schema = @Schema(implementation = ProblemDetail.class)))
@@ -224,13 +211,7 @@ class UserController {
 	@ApiResponse(responseCode = "409", description = """
 			- `CONCURRENT_MODIFICATION`: alguien guardó el usuario después de leerlo (`currentVersion` trae \
 			la versión actual), o su registro de empleado se editó a la vez en Recursos.
-			- `EXISTING_NPD_LEAD_EMPLOYEE`: un empleado tiene su correo o N° (`matchedBy`: `EMAIL`, \
-			`EMPLOYEE_NUMBER`); `existingEmployee` trae sus datos (N°, posición, proyecto, líder…) para confirmar.
-			- `EMPLOYEE_NOT_LINKABLE`: el empleado no se puede vincular; `reason`: `HAS_USER` (ya tiene \
-			usuario), `NOT_NPD_LEAD` (no es líder NPD) o `TERMINATED` (de Baja, también un antiguo líder \
-			dado de baja por otro motivo), con `matchedBy`, `existingResourceId` y `existingResourceName`.
-			- `LAST_OPERATIONS_ADMINISTRATOR`: no quedaría ningún Operations administrator activo.
-			- `NPD_LEAD_WITHOUT_EMPLOYEE`: líder NPD sin registro de empleado; su cuenta se debe eliminar.""",
+			- `LAST_OPERATIONS_ADMINISTRATOR`: no quedaría ningún Operations administrator activo.""",
 			content = @Content(mediaType = PROBLEM_JSON, schema = @Schema(implementation = ProblemDetail.class)))
 	@ApiResponse(responseCode = "503", description = """
 			El servicio de inicio de sesión no respondió; no quedó nada cambiado \
