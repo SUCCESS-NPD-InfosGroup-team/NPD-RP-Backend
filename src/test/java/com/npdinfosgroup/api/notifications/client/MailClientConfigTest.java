@@ -7,6 +7,8 @@ import java.util.List;
 import com.npdinfosgroup.api.notifications.dto.EmailMessage;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
+import org.springframework.mail.javamail.JavaMailSender;
+import org.springframework.mail.javamail.JavaMailSenderImpl;
 
 /**
  * The provider of {@code app.mail.provider} decides the one {@link EmailSender}, and invalid settings stop
@@ -27,6 +29,26 @@ class MailClientConfigTest {
 				.send(new EmailMessage(List.of("ventas@infosgroup.com"), null, "Asunto", "<p>Hola</p>", null, null,
 						"notice-1"));
 		});
+	}
+
+	/** {@code smtp} uses Spring's SMTP client (Mailpit in the local stack). */
+	@Test
+	void smtpProviderUsesTheSmtpClient() {
+		context.withPropertyValues("app.mail.provider=smtp")
+			.withBean(JavaMailSender.class, JavaMailSenderImpl::new)
+			.run(started -> assertThat(started).hasNotFailed()
+				.getBean(EmailSender.class)
+				.isInstanceOf(SmtpEmailSender.class));
+	}
+
+	/** {@code smtp} without an SMTP client does not start. */
+	@Test
+	void smtpProviderNeedsAnSmtpClient() {
+		context.withPropertyValues("app.mail.provider=smtp")
+			.run(started -> assertThat(started).hasFailed()
+				.getFailure()
+				.rootCause()
+				.hasMessageContaining("spring.mail.host"));
 	}
 
 	/** A sender that is not an e-mail address, or no provider, stops the startup. */
