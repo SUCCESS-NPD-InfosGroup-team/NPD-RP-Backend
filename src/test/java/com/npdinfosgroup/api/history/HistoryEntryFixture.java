@@ -65,6 +65,12 @@ public final class HistoryEntryFixture {
 		return entry;
 	}
 
+	/** The entry as if saved with that id, for the tests that do not use the database. */
+	public static HistoryEntry withId(long id, HistoryEntry entry) {
+		entry.setId(id);
+		return entry;
+	}
+
 	private static HistoryEntry entry(long employeeId, HistoryEntryType type, LocalDate date) {
 		HistoryEntry entry = new HistoryEntry();
 		entry.setEmployeeId(employeeId);

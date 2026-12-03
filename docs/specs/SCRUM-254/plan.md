@@ -12,14 +12,15 @@ origin/develop...HEAD`) and keeps the current frontend working. What and why: [s
 | 2 | `docs/SCRUM-254-timeline-plan` | This `plan.md`. | 163 | PR 1 | Merged ([#149](https://github.com/SUCCESS-NPD-InfosGroup-team/NPD-RP-Backend/pull/149)) |
 | 3 | `feature/SCRUM-254-history-entry-table` | V18: table `history_entry` and the "Rol inicial" backfill (design decisions 1, 2). | 302 | PR 2 | Merged ([#151](https://github.com/SUCCESS-NPD-InfosGroup-team/NPD-RP-Backend/pull/151)) |
 | 4a | `feature/SCRUM-254-history-entry-repository` | Entity, enums, repository with the whole history of a person (decision 1). | 399 | PR 3 | In review ([#152](https://github.com/SUCCESS-NPD-InfosGroup-team/NPD-RP-Backend/pull/152)) |
-| 4b | `feature/SCRUM-254-timeline-filters` | Timeline filters and counts per type (decision 1). | 140 | PR 4a | In review |
-| 5 | `feature/SCRUM-254-timeline-service` | Timeline read in the service layer, `CatalogService.names` (decisions 3, 4). | ~390 | PR 4b | Pending |
-| 6 | `feature/SCRUM-254-timeline-summary-service` | Summary read in the service layer (decision 3, summary). | ~320 | PR 5 | Pending |
+| 4b | `feature/SCRUM-254-timeline-filters` | Timeline filters and counts per type (decision 1). | 140 | PR 4a | In review ([#153](https://github.com/SUCCESS-NPD-InfosGroup-team/NPD-RP-Backend/pull/153)) |
+| 5a | `feature/SCRUM-254-timeline-mapper` | Entry DTOs, `TimelineMapper` and `CatalogService.names` (decisions 3, 4). | 324 | PR 4b | In review |
+| 5b | `feature/SCRUM-254-timeline-service` | Timeline read in the service layer (decision 3). | ~370 | PR 5a | Pending |
+| 6 | `feature/SCRUM-254-timeline-summary-service` | Summary read in the service layer (decision 3, summary). | ~320 | PR 5b | Pending |
 | 7 | `feature/SCRUM-254-timeline-endpoints` | `TimelineController` with both endpoints, OpenAPI and the new message (decisions 3, 5). | ~350 | PR 6 | Pending |
 
-PR 4 passed 400 lines, so it is split in 4a and 4b. From 4a on, each PR is stacked on the previous one.
+PRs 4 and 5 passed 400 lines, so each is split in two (a, b). From 4a on, each PR is stacked on the previous one.
 
-Each code PR states "Part N of 6 code PRs. Jira: SCRUM-254 (SCRUM-63)". The services land before the
+Each code PR states "Part N of 7 code PRs. Jira: SCRUM-254 (SCRUM-63)". The services land before the
 controller so each PR stays small: until PR 7 nothing is reachable through the API, and every class is
 covered by its own tests from the first PR it appears in. When a PR changes a decision, it updates
 [design.md](design.md) in the same PR.
@@ -90,36 +91,45 @@ reads back every column; the whole history of one person and not another's, newe
   in timeline order.
 - `countByType`: follows the range; a type without entries is absent.
 
-## PR 5 — Timeline in the service layer
+## PR 5a — Entry cards and catalog names
 
 **Files**
 
-- `history/dto/request/TimelineCriteria(type, from, to)`.
-- `history/dto/response/`: `TimelineResponse(items, page, range, counts)`, `TimelineEntryResponse`,
-  `EvaluationDetail`, `IncidentDetail`, `RoleChangeDetail`, `TimelineCounts`, `DateRange`, with
-  `@Schema` descriptions in Spanish.
+- `history/dto/response/`: `TimelineEntryResponse`, `EvaluationDetail`, `IncidentDetail`,
+  `RoleChangeDetail`, with `@Schema` descriptions in Spanish.
 - `history/service/mapper/TimelineMapper.toEntry(HistoryEntry, Map<Long, String> talentReviews)`: the
   common fields and only the detail of its type.
-- `history/service/TimelineQueryService.findTimeline(long employeeId, TimelineCriteria, Pageable)`,
-  `@Transactional(readOnly = true)`:
-  1. `ResourceQueryService.get(id)` (404 for an unknown employee, hire date);
-  2. range: `from` or the hire date, `to` or `LocalDate.now(clock)`; `to` before `from` →
-     `ValidationException` scope `timeline`, field `to`, `CONFLICTING_VALUES`;
-  3. page of `findAll(spec, PageRequest.of(page, size, eventDate desc, id desc))` (the sort of the
-     request is ignored);
-  4. `countByType` into `TimelineCounts` (0 for missing types, `all` = the sum);
-  5. Talent Review names from `CatalogService.names(Catalog.TALENT_REVIEWS)`.
 - `planner/service/CatalogService.names(Catalog)`: `Map<Long, String>` of every value, active or not
   (`findAll()` of the catalog's repository).
 
 **Tests**
 
-- `TimelineQueryServiceTest` (Mockito, fixed `Clock`): default range hire date → today; given range
-  kept; `to` before `from` rejected; unknown employee propagates `NotFoundException`; counts with missing
-  types and `all`; the page and its `PageInfo`; the request's sort is replaced.
 - `TimelineMapperTest`: one test per type (only its detail set); evaluation with an inactive Talent
   Review; initial role change without previous values.
 - `CatalogServiceTest`: `names` includes inactive values.
+
+## PR 5b — Timeline in the service layer
+
+**Files**
+
+- `history/dto/request/TimelineCriteria(type, from, to)`; `history/dto/response/`:
+  `TimelineResponse(items, page, range, counts)`, `TimelineCounts`, `DateRange`.
+- `history/service/TimelineQueryService.findTimeline(long employeeId, TimelineCriteria, Pageable)`,
+  `@Transactional(readOnly = true)`:
+  1. `ResourceQueryService.get(id)` (404 for an unknown employee, hire date);
+  2. range: `from` or the hire date, `to` or `LocalDate.now(clock)` (or the hire date if later); `to`
+     before `from` → `ValidationException` scope `timeline`, field `to`, `CONFLICTING_VALUES`;
+  3. page of `findAll(spec, PageRequest.of(page, size, eventDate desc, id desc))` (the sort of the
+     request is ignored);
+  4. `countByType` into `TimelineCounts` (0 for missing types, `all` = the sum);
+  5. Talent Review names from `CatalogService.names(Catalog.TALENT_REVIEWS)`.
+
+**Tests**
+
+- `TimelineQueryServiceTest` (Mockito, fixed `Clock`): default range hire date → today, and a hire still
+  to come; given range kept; `to` before `from` rejected; unknown employee propagates
+  `NotFoundException`; counts with missing types and `all`; empty history; the page and its `PageInfo`;
+  the request's sort is replaced.
 
 ## PR 6 — Summary in the service layer
 
