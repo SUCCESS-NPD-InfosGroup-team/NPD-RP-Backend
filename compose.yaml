@@ -28,11 +28,24 @@ services:
       # Container-to-container connection, overrides the host values in .env
       DB_HOST: postgres
       DB_PORT: 5432
+      # E-mail notices go to Mailpit when MAIL_PROVIDER=smtp (SCRUM-28)
+      SMTP_HOST: mailpit
+      SMTP_PORT: 1025
     ports:
       - "${PORT:-8080}:${PORT:-8080}"
     depends_on:
       postgres:
         condition: service_healthy
+      mailpit:
+        condition: service_started
+
+  # Catches every e-mail notice in development (SCRUM-28): inbox at http://localhost:8025, nothing is
+  # delivered for real. The same image the infra repo uses for Keycloak's e-mails
+  mailpit:
+    image: axllent/mailpit:v1.27
+    ports:
+      - "${SMTP_PORT:-1025}:1025"
+      - "${MAILPIT_PORT:-8025}:8025"
 
 volumes:
   pgdata:
