@@ -94,9 +94,12 @@ public class ResourceUpdateService {
 		if (request.version() != null && !request.version().equals(employee.getVersion())) {
 			throw concurrentModification(employee);
 		}
-		short statusId = validator.validateUpdate(id, request, employee.getLeaderId(), employee.getTerminationReasonId());
+		short statusId = validator.validateUpdate(id, request, employee.getTerminationReasonId(), employee.isNpdLead());
 		Map<String, String> before = mapper.auditValues(employee);
 		ResourceFields.copy(request, statusId, employee);
+		if (request.npdLead() != null) {
+			employee.setNpdLead(request.npdLead());
+		}
 		return saveAndAudit(employee, before, command.actor());
 	}
 
@@ -180,7 +183,7 @@ public class ResourceUpdateService {
 				actor);
 		String updatedBy = changes > 0 ? actor : audit.findLastActor(ResourceQueryService.AUDIT_ENTITY, id).orElse(null);
 		log.info("Resource {} saved, {} field(s) changed", id, changes);
-		return mapper.toResponse(employee, queries.situationOf(id), updatedBy);
+		return mapper.toResponse(employee, queries.situationOf(id), updatedBy, queries.collaboratorsOf(id));
 	}
 
 	/**

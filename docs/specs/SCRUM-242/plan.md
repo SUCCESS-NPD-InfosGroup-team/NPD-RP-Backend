@@ -7,8 +7,8 @@ frontend working. What and why: [spec.md](spec.md). How: [design.md](design.md).
 | # | Branch | Content | Est. lines | Depends on | Status |
 |---|--------|---------|------------|------------|--------|
 | 1 | `docs/SCRUM-242-npd-lead-registration-spec` | `spec.md`, `design.md` and `plan.md` of this folder. | ~395 | — | Merged ([#127](https://github.com/SUCCESS-NPD-InfosGroup-team/NPD-RP-Backend/pull/127)) |
-| 2 | `feature/SCRUM-242-register-npd-lead` | `POST /resources/npd-leads`, `ResourceResponse.npdLead` and the audited mark (decisions 1, 2, audit of 3). | ~350 | PR 1 | In progress |
-| 3 | `feature/SCRUM-242-mark-npd-lead` | Write the mark, collaborators, `leaderNpdLead`, `NOT_NPD_LEADER` always (decisions 3, 4). | ~350 | PR 2 | Pending |
+| 2 | `feature/SCRUM-242-register-npd-lead` | `POST /resources/npd-leads`, `ResourceResponse.npdLead` and the audited mark (decisions 1, 2, audit of 3). | ~350 | PR 1 | Merged ([#128](https://github.com/SUCCESS-NPD-InfosGroup-team/NPD-RP-Backend/pull/128)) |
+| 3 | `feature/SCRUM-242-mark-npd-lead` | Write the mark, collaborators, `leaderNpdLead`, `NOT_NPD_LEADER` always (decisions 3, 4). | ~350 | PR 2 | In progress |
 | 4 | `feature/SCRUM-242-sin-proyecto-counts` | V15 and the three "Sin proyecto" counts, row `npdLead` (decision 5). | ~250 | PR 1 | Pending |
 | 5 | `feature/SCRUM-242-usuarios-npd-lead` | User edit without NPD lead registration or link, and removal of that code (decision 6, CA-U1 to CA-U3). | ~380 | PR 2 | Pending |
 | 6 | `feature/SCRUM-242-role-change-baja` | A Baja by "Cambio de rol" can come back in Recursos (CA-U4). | ~100 | PR 5 | Pending |
