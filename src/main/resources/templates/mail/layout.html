@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+<!--/* Shared layout of the e-mail notices (SCRUM-28 spec CA-02). Inline styles and tables only: e-mail
+     clients drop style blocks and most CSS layout. Every value goes through th:text, so it is escaped.
+     This is a parser-level comment: Thymeleaf removes it, so it never reaches the e-mail. */-->
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title th:text="${content.title()}">Aviso</title>
+</head>
+<body style="margin:0;padding:0;background-color:#f4f4f4;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background-color:#f4f4f4;">
+<tr><td align="center" style="padding:24px 12px;">
+<table role="presentation" width="600" cellpadding="0" cellspacing="0"
+       style="width:100%;max-width:600px;background-color:#ffffff;font-family:Arial,Helvetica,sans-serif;color:#333333;">
+  <tr>
+    <td style="background-color:#ff5000;padding:18px 24px;color:#ffffff;font-size:22px;font-weight:bold;">NPD Planner</td>
+  </tr>
+  <tr>
+    <td style="padding:24px;">
+      <h1 th:text="${content.title()}" style="margin:0 0 12px;font-size:20px;color:#333333;">Título</h1>
+      <p th:if="${content.intro() != null}" th:text="${content.intro()}" style="margin:0 0 16px;font-size:15px;line-height:1.5;">Introducción</p>
+      <table th:if="${!content.rows().isEmpty()}" role="presentation" width="100%" cellpadding="8" cellspacing="0"
+             style="border-collapse:collapse;font-size:14px;margin:0 0 20px;">
+        <tr>
+          <th th:each="column : ${content.columns()}" th:text="${column}" align="left"
+              style="background-color:#ffe6d9;border-bottom:2px solid #ff5000;">Columna</th>
+        </tr>
+        <tr th:each="row : ${content.rows()}">
+          <td th:each="value : ${row}" th:text="${value}" style="border-bottom:1px solid #e0e0e0;">Valor</td>
+        </tr>
+      </table>
+      <table th:if="${content.actionUrl() != null}" role="presentation" cellpadding="0" cellspacing="0">
+        <tr>
+          <td style="background-color:#c73e00;border-radius:4px;">
+            <a th:href="${content.actionUrl()}" th:text="${content.actionText()}"
+               style="display:inline-block;padding:12px 20px;color:#ffffff;font-size:15px;font-weight:bold;text-decoration:none;">Acción</a>
+          </td>
+        </tr>
+      </table>
+    </td>
+  </tr>
+  <tr>
+    <td th:text="${footer}" style="background-color:#4a231c;padding:14px 24px;color:#f3e6e2;font-size:12px;">Pie</td>
+  </tr>
+</table>
+</td></tr>
+</table>
+</body>
+</html>

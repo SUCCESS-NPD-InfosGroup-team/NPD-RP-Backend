@@ -5,11 +5,11 @@ How: [design.md](design.md).
 
 | # | Branch | Depends on | Estimate | Status |
 |---|--------|------------|----------|--------|
-| 0 | `docs/SCRUM-28-email-module-spec` | — | docs (~270) | In review |
+| 0 | `docs/SCRUM-28-email-module-spec` | — | docs (~270) | Merged |
 | 1a | `feature/SCRUM-28-email-message` | PR 0 | 399 | Merged ([#137](https://github.com/SUCCESS-NPD-InfosGroup-team/NPD-RP-Backend/pull/137)) |
 | 1b | `feature/SCRUM-28-smtp-mailpit` | PR 1a | 287 | Merged ([#139](https://github.com/SUCCESS-NPD-InfosGroup-team/NPD-RP-Backend/pull/139)) |
 | 2 | `feature/SCRUM-28-resend-sender` | PR 1a | ~250 | Pending |
-| 3 | `feature/SCRUM-28-notice-layout` | PR 1a | ~300 | Pending |
+| 3 | `feature/SCRUM-28-notice-layout` | PR 1a | 300 | In review |
 
 PRs 1b, 2 and 3 are independent once PR 1a is merged. The notice job (SCRUM-27) can start after PR 1a: it
 only needs `EmailSender` and `EmailMessage`.
@@ -51,4 +51,4 @@ Design: Decision 2.
 
 - `spring-boot-starter-thymeleaf` in `pom.xml`; `templates/mail/layout.html`; `NoticeContent`,
   `RenderedEmail`, `NoticeEmailRenderer`.
-- Tests: `NoticeEmailRendererTest`.
+- Tests: `NoticeEmailRendererTest`, `NoticeContentTest`.
