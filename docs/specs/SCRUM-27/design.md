@@ -28,7 +28,7 @@ NoticeJob.runDaily()  ──►  NoticeRunService.run(today)       NoticeRunServ
 | `NoticeDeliveryService` | `notifications.service` | Sends one notice and saves its outcome; retries. |
 | `NoticeJob` | `notifications.job` | `@Scheduled` methods and the catch-up at startup. |
 | `NoticeRunController` | `notifications.web` | `POST /api/v1/notifications/runs` (dev mode only). |
-| `Notice`, `JobRun` | `notifications.persistence.entity` | The two tables. |
+| `Notice`, `JobRun` | `notifications.persistence.entity` | The two tables (`notice` in PR 1, `job_run` in PR 3). |
 | `NoticeRepository`, `JobRunRepository` | `notifications.persistence.repository` | Spring Data JPA. |
 | `SchedulingConfig` | `shared.config` | `@EnableScheduling`, one scheduler thread. |
 
@@ -78,32 +78,37 @@ Decision 4). `retryPending` only finds work after a run, so it is harmless while
 
 ## Decision 2 — The notifications log and its unique key
 
-Migration `V15__create_notice.sql`:
+Migration `V16__create_notice.sql` (PR 1):
 
 ```sql
 CREATE TABLE notice (
-    id           bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-    type         varchar(40)  NOT NULL
+    id          bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    type        varchar(40)   NOT NULL
         CHECK (type IN ('CLIENT_CONTRACT_END', 'PROBATION_END', 'ASSIGNMENT_END')),
-    subject_key  varchar(80)  NOT NULL,
-    due_date     date         NOT NULL,
-    step         smallint     NOT NULL CHECK (step > 0),
-    recipients   varchar(2000) NOT NULL,          -- "to" addresses, comma separated
-    cc           varchar(2000),
-    subject      varchar(200) NOT NULL,
-    html         text         NOT NULL,           -- rendered once: a retry sends exactly the same e-mail
-    text_body    text         NOT NULL,
-    attachments  varchar(500),
-    status       varchar(20)  NOT NULL CHECK (status IN ('PENDING', 'SENT', 'FAILED')),
-    attempts     smallint     NOT NULL DEFAULT 0,
-    last_error   varchar(500),
-    created_at   timestamptz  NOT NULL,
-    sent_at      timestamptz,
-    version      integer      NOT NULL DEFAULT 0,
-    CONSTRAINT notice_uk UNIQUE (type, subject_key, due_date, step)
+    subject_key varchar(80)   NOT NULL,
+    due_date    date          NOT NULL,
+    step        integer       NOT NULL CHECK (step > 0),
+    recipients  varchar(2000) NOT NULL,           -- "to" addresses, comma separated
+    cc          varchar(2000),
+    subject     varchar(200)  NOT NULL,
+    html        text          NOT NULL,           -- rendered once: a retry sends exactly the same e-mail
+    text_body   text          NOT NULL,
+    attachments varchar(500),
+    status      varchar(20)   NOT NULL CHECK (status IN ('PENDING', 'SENT', 'FAILED')),
+    attempts    integer       NOT NULL DEFAULT 0 CHECK (attempts >= 0),
+    last_error  varchar(500),
+    created_at  timestamptz   NOT NULL,
+    sent_at     timestamptz,
+    version     integer       NOT NULL DEFAULT 0,
+    CONSTRAINT notice_uk UNIQUE (type, subject_key, due_date, step),
+    CONSTRAINT notice_sent_at_ck CHECK ((status = 'SENT') = (sent_at IS NOT NULL))
 );
-CREATE INDEX notice_pending_ix ON notice (status) WHERE status = 'PENDING';
+CREATE INDEX notice_pending_ix ON notice (created_at) WHERE status = 'PENDING';
+```
 
+Migration `V17__create_job_run.sql` (PR 3, with the run that uses it):
+
+```sql
 CREATE TABLE job_run (
     job_name    varchar(60) NOT NULL,
     run_date    date        NOT NULL,
@@ -113,6 +118,9 @@ CREATE TABLE job_run (
     CONSTRAINT job_run_pk PRIMARY KEY (job_name, run_date)
 );
 ```
+
+`step` and `attempts` are `integer`, not `smallint`, so they match the `Integer` fields Hibernate validates
+(`ddl-auto=validate`).
 
 - **`notice_uk` is the guarantee of spec CA-02.** Before inserting, `NoticeRunService` skips candidates
   that `NoticeRepository.existsByTypeAndSubjectKeyAndDueDateAndStep(...)`; if two runs race anyway, the
@@ -128,7 +136,9 @@ CREATE TABLE job_run (
 ## Decision 3 — One daily run per day
 
 `NoticeRunService.run(today)` first saves `job_run('daily-notices', today)`. If the row already exists
-(`existsById` or the primary-key violation), the run logs "already ran today" and stops. The manual run
+(`existsById` or the primary-key violation), the run logs "already ran today" and stops. The id is assigned
+(job and day), so `JobRun` implements `Persistable` and is always inserted as new: a plain `save()` would
+merge into the existing day instead of failing on `job_run_pk`. The manual run
 (Decision 5) skips this claim, because its purpose is to run again; the unique key of Decision 2 still
 prevents duplicate e-mails. `finished_at` and `notices` are written at the end, for the logs and a future
 status screen.
@@ -188,7 +198,9 @@ SCRUM-194 is merged; infra `docker-compose.yaml` the same value, or leave `-` an
 - `NoticeDeliveryServiceTest` (unit, `EmailSender` mocked): sent, retryable failure, permanent failure,
   max attempts reached, idempotency key built from the id.
 - `NoticePersistenceTest` (Testcontainers + Flyway): `notice_uk` rejects the duplicate, a new `due_date`
-  or `step` is accepted, the pending query.
+  or `step` is accepted, the pending query, `sent_at` only with `SENT`.
+- `JobRunPersistenceTest` (Testcontainers): a second claim of the same day fails, a claimed day read back
+  can be finished.
 - `NoticeJobTest`: catch-up runs only when enabled, unclaimed and past today's time (fixed `Clock`).
 - `NoticeRunControllerTest`: 200 for Operations administrator, 403 other roles, 401 without token, bean
   absent with `app.dev-mode=false`.
