@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.http.HttpHeaders.AUTHORIZATION;
 
 import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.List;
 
 import com.npdinfosgroup.api.TestSecurityConfiguration;
@@ -37,7 +38,13 @@ class ResourceExtensionControllerTest {
 
 	private static final String ADMIN = "operations-administrator";
 
-	private final LocalDate newEnd = LocalDate.now().plusMonths(3);
+	/**
+	 * Today in the business time zone, like the application clock (ClockConfig). The JVM zone of CI is UTC: from
+	 * 19:00 in Bogota it is already tomorrow there, and "yesterday" would be today for the application.
+	 */
+	private static final ZoneId BUSINESS_ZONE = ZoneId.of("America/Bogota");
+
+	private final LocalDate newEnd = LocalDate.now(BUSINESS_ZONE).plusMonths(3);
 
 	@Autowired
 	private RestTestClient client;
@@ -125,7 +132,7 @@ class ResourceExtensionControllerTest {
 			.jsonPath("$.code").isEqualTo("VALIDATION_FAILED")
 			.jsonPath("$.errors[*].field").isEqualTo(List.of("endDate", "version"))
 			.jsonPath("$.errors[*].code").isEqualTo(List.of("REQUIRED", "REQUIRED"));
-		post(ADMIN, ana, body(0, "\"" + LocalDate.now().minusDays(1) + "\"", false)).expectStatus()
+		post(ADMIN, ana, body(0, "\"" + LocalDate.now(BUSINESS_ZONE).minusDays(1) + "\"", false)).expectStatus()
 			.isBadRequest()
 			.expectBody()
 			.jsonPath("$.errors[0].code").isEqualTo("DATE_IN_PAST");
