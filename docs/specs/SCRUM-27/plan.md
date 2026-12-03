@@ -7,7 +7,7 @@ How: [design.md](design.md).
 |---|--------|------------|----------|--------|
 | 0 | `docs/SCRUM-27-notice-job-spec` | — | docs (~330) | Pending |
 | 1 | `feature/SCRUM-27-notice-log` | PR 0 | 309 | Pending |
-| 2 | `feature/SCRUM-27-notice-delivery` | PR 1, SCRUM-28 PR 1a | ~300 | Pending |
+| 2 | `feature/SCRUM-27-notice-delivery` | PR 1, SCRUM-28 PR 1a | 354 | Pending |
 | 3 | `feature/SCRUM-27-notice-run` | PR 2, SCRUM-28 PR 3 | ~390 | Pending |
 | 4 | `feature/SCRUM-27-manual-run` | PR 3 | ~220 | Pending |
 
@@ -31,8 +31,8 @@ Design: Decision 2 (`notice`).
 
 Design: Decision 4 (delivery, retries).
 
-- `NoticeDeliveryService` (`deliver`, `retryPending`); `retryDelay` and `maxAttempts` in
-  `NoticeScheduleProperties` and `application.properties`.
+- `NoticeDeliveryService` (`deliver`, `retryPending`); `NoticeDeliveryProperties` (`retryDelay`,
+  `maxAttempts`) and `application.properties`.
 - Tests: `NoticeDeliveryServiceTest`.
 
 ## 3. Daily run — part 3 of 4

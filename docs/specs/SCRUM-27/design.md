@@ -25,7 +25,7 @@ NoticeJob.runDaily()  ──►  NoticeRunService.run(today)       NoticeRunServ
 | `NoticeRule` | `notifications.service` | Extension point, one bean per notice story. |
 | `NoticeCandidate` | `notifications.service` | A notice a rule says is due today. |
 | `NoticeRunService` | `notifications.service` | Claims the run, asks the rules, records the notices. |
-| `NoticeDeliveryService` | `notifications.service` | Sends one notice and saves its outcome; retries. |
+| `NoticeDeliveryService`, `NoticeDeliveryProperties` | `notifications.service` | Sends one notice and saves its outcome; retries. |
 | `NoticeJob` | `notifications.job` | `@Scheduled` methods and the catch-up at startup. |
 | `NoticeRunController` | `notifications.web` | `POST /api/v1/notifications/runs` (dev mode only). |
 | `Notice`, `JobRun` | `notifications.persistence.entity` | The two tables (`notice` in PR 1, `job_run` in PR 3). |
@@ -185,7 +185,9 @@ app.notifications.retry-delay=${NOTICE_RETRY_DELAY:PT30M}
 app.notifications.max-attempts=6
 ```
 
-`NoticeScheduleProperties` gains `retryDelay` (`Duration`) and `maxAttempts` (`@Min(1)`).
+`retryDelay` (`Duration`) and `maxAttempts` (`@Min(1)`) go in a record of their own,
+`NoticeDeliveryProperties`, with the same `app.notifications` prefix: `NoticeScheduleProperties` keeps only
+the schedule the status bar reads (SCRUM-224), so its tests do not change.
 
 **Outside the repository:** Railway backend service `NOTICE_CRON=0 0 7 * * *` (07:00 Bogota) once
 SCRUM-194 is merged; infra `docker-compose.yaml` the same value, or leave `-` and use the manual run.
