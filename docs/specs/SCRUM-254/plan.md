@@ -10,13 +10,16 @@ origin/develop...HEAD`) and keeps the current frontend working. What and why: [s
 | 0 | `chore/remove-unused-modules` | Remove the empty `insights` and `export` modules (not part of SCRUM-254, see below). | 8 | — | Merged ([#150](https://github.com/SUCCESS-NPD-InfosGroup-team/NPD-RP-Backend/pull/150)) |
 | 1 | `docs/SCRUM-254-timeline-spec` | `spec.md` and `design.md`. | 398 | — | Merged ([#148](https://github.com/SUCCESS-NPD-InfosGroup-team/NPD-RP-Backend/pull/148)) |
 | 2 | `docs/SCRUM-254-timeline-plan` | This `plan.md`. | 163 | PR 1 | Merged ([#149](https://github.com/SUCCESS-NPD-InfosGroup-team/NPD-RP-Backend/pull/149)) |
-| 3 | `feature/SCRUM-254-history-entry-table` | V18: table `history_entry` and the "Rol inicial" backfill (design decisions 1, 2). | ~300 | PR 2 | In progress |
-| 4 | `feature/SCRUM-254-history-entry-repository` | Entity, enums, repository, counts and filters (decision 1). | ~380 | PR 3 | Pending |
-| 5 | `feature/SCRUM-254-timeline-service` | Timeline read in the service layer, `CatalogService.names` (decisions 3, 4). | ~390 | PR 4 | Pending |
+| 3 | `feature/SCRUM-254-history-entry-table` | V18: table `history_entry` and the "Rol inicial" backfill (design decisions 1, 2). | 302 | PR 2 | In review ([#151](https://github.com/SUCCESS-NPD-InfosGroup-team/NPD-RP-Backend/pull/151)) |
+| 4a | `feature/SCRUM-254-history-entry-repository` | Entity, enums, repository with the whole history of a person (decision 1). | 399 | PR 3 | In review |
+| 4b | `feature/SCRUM-254-timeline-filters` | Timeline filters and counts per type (decision 1). | ~200 | PR 4a | Pending |
+| 5 | `feature/SCRUM-254-timeline-service` | Timeline read in the service layer, `CatalogService.names` (decisions 3, 4). | ~390 | PR 4b | Pending |
 | 6 | `feature/SCRUM-254-timeline-summary-service` | Summary read in the service layer (decision 3, summary). | ~320 | PR 5 | Pending |
 | 7 | `feature/SCRUM-254-timeline-endpoints` | `TimelineController` with both endpoints, OpenAPI and the new message (decisions 3, 5). | ~350 | PR 6 | Pending |
 
-Each code PR states "Part N of 5 code PRs. Jira: SCRUM-254 (SCRUM-63)". The services land before the
+PR 4 passed 400 lines, so it is split in 4a and 4b. From 4a on, each PR is stacked on the previous one.
+
+Each code PR states "Part N of 6 code PRs. Jira: SCRUM-254 (SCRUM-63)". The services land before the
 controller so each PR stays small: until PR 7 nothing is reachable through the API, and every class is
 covered by its own tests from the first PR it appears in. When a PR changes a decision, it updates
 [design.md](design.md) in the same PR.
@@ -57,7 +60,7 @@ role, one without), migrate to 18, then check:
 **Done when** the application starts on a database with the imported Excel (`docker compose up --build`)
 and every employee has their "Rol inicial".
 
-## PR 4 — Entity and repository
+## PR 4a — Entity and repository
 
 **Files** (`history/persistence/…`)
 
@@ -65,21 +68,27 @@ and every employee has their "Rol inicial".
   `evaluationKind` and `incidentSeverity`; `employeeId` and `talentReviewId` as plain ids (no
   `@ManyToOne` to planner). No Javadoc (entity).
 - `entity/HistoryEntryType`, `entity/EvaluationKind`, `entity/IncidentSeverity`: enums with Javadoc.
-- `repository/HistoryEntryRepository`: `JpaRepository` + `JpaSpecificationExecutor`, `countByType` (JPQL
-  with named parameters) and `findByEmployeeIdOrderByEventDateDescIdDesc`.
+- `repository/HistoryEntryRepository`: `JpaRepository` + `JpaSpecificationExecutor` and
+  `findByEmployeeIdOrderByEventDateDescIdDesc`.
+- Test helper `history/HistoryEntryFixture`: a complete entry of each type, reused by the later PRs.
+
+**Tests** (`HistoryEntryRepositoryTest`, Testcontainers, like `AuditEntryRepositoryTest`): a saved entry
+reads back every column; the whole history of one person and not another's, newest first, then `id` desc.
+
+## PR 4b — Timeline filters and counts
+
+**Files** (`history/persistence/…`)
+
+- `repository/HistoryEntryRepository.countByType` (JPQL with named parameters).
 - `query/TypeCount`: projection (`type`, `total`).
 - `query/HistoryEntrySpecifications`: `ofEmployee(long)`, `ofType(HistoryEntryType)`,
   `between(LocalDate from, LocalDate to)`, same style as `AuditEntrySpecifications`.
 
-**Tests** (`HistoryEntryRepositoryTest`, `@SpringBootTest` + `TestcontainersConfiguration`, like
-`AuditEntryRepositoryTest`): one employee (inserted in `@BeforeEach`, deleted in `@AfterEach`) with
-entries of the four types on several dates.
+**Tests** (more cases in `HistoryEntryRepositoryTest`)
 
-- The entity validates against V18 (the context starts) and a saved entry reads back every column.
-- Filters: by type, by range (both ends included), both combined, another employee's entries excluded.
-- Order: `eventDate` desc, then `id` desc for equal dates.
+- Filters: by type, by range (both ends included), both combined, another employee's entries excluded,
+  in timeline order.
 - `countByType`: follows the range; a type without entries is absent.
-- `findByEmployeeIdOrderByEventDateDescIdDesc`: every entry, in timeline order.
 
 ## PR 5 — Timeline in the service layer
 
