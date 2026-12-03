@@ -7,10 +7,10 @@ origin/develop...HEAD`) and keeps the current frontend working. What and why: [s
 
 | # | Branch | Content | Est. lines | Depends on | Status |
 |---|--------|---------|------------|------------|--------|
-| 0 | `chore/remove-unused-modules` | Remove the empty `insights` and `export` modules (not part of SCRUM-254, see below). | ~40 | — | Pending |
-| 1 | `docs/SCRUM-254-timeline-spec` | `spec.md` and `design.md`. | 398 | — | In review ([#148](https://github.com/SUCCESS-NPD-InfosGroup-team/NPD-RP-Backend/pull/148)) |
-| 2 | `docs/SCRUM-254-timeline-plan` | This `plan.md`. | ~165 | PR 1 | Pending |
-| 3 | `feature/SCRUM-254-history-entry-table` | V18: table `history_entry` and the "Rol inicial" backfill (design decisions 1, 2). | ~160 | PR 2 | Pending |
+| 0 | `chore/remove-unused-modules` | Remove the empty `insights` and `export` modules (not part of SCRUM-254, see below). | 8 | — | Merged ([#150](https://github.com/SUCCESS-NPD-InfosGroup-team/NPD-RP-Backend/pull/150)) |
+| 1 | `docs/SCRUM-254-timeline-spec` | `spec.md` and `design.md`. | 398 | — | Merged ([#148](https://github.com/SUCCESS-NPD-InfosGroup-team/NPD-RP-Backend/pull/148)) |
+| 2 | `docs/SCRUM-254-timeline-plan` | This `plan.md`. | 163 | PR 1 | Merged ([#149](https://github.com/SUCCESS-NPD-InfosGroup-team/NPD-RP-Backend/pull/149)) |
+| 3 | `feature/SCRUM-254-history-entry-table` | V18: table `history_entry` and the "Rol inicial" backfill (design decisions 1, 2). | ~300 | PR 2 | In progress |
 | 4 | `feature/SCRUM-254-history-entry-repository` | Entity, enums, repository, counts and filters (decision 1). | ~380 | PR 3 | Pending |
 | 5 | `feature/SCRUM-254-timeline-service` | Timeline read in the service layer, `CatalogService.names` (decisions 3, 4). | ~390 | PR 4 | Pending |
 | 6 | `feature/SCRUM-254-timeline-summary-service` | Summary read in the service layer (decision 3, summary). | ~320 | PR 5 | Pending |
