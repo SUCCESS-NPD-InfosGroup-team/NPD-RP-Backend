@@ -20,4 +20,27 @@ import com.npdinfosgroup.api.notifications.dto.NoticeContent;
 public record NoticeCandidate(String subjectKey, LocalDate dueDate, int step, List<String> to, List<String> cc,
 		String subject, NoticeContent content, List<String> attachments) {
 
+	/**
+	 * Checks what the run needs and keeps its own copy of the lists, so a rule can pass {@code null} for
+	 * an empty copy or attachment list.
+	 *
+	 * @throws IllegalArgumentException if the subject key, end date, recipients, subject line or content
+	 *         is missing, or the step is not positive
+	 */
+	public NoticeCandidate {
+		if (subjectKey == null || subjectKey.isBlank() || dueDate == null || subject == null || subject.isBlank()
+				|| content == null) {
+			throw new IllegalArgumentException("A notice needs its subject key, end date, subject line and content");
+		}
+		if (step < 1) {
+			throw new IllegalArgumentException("The step of a notice starts at 1");
+		}
+		if (to == null || to.isEmpty()) {
+			throw new IllegalArgumentException("A notice needs at least one recipient");
+		}
+		to = List.copyOf(to);
+		cc = cc == null ? List.of() : List.copyOf(cc);
+		attachments = attachments == null ? List.of() : List.copyOf(attachments);
+	}
+
 }
