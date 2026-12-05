@@ -1,5 +1,6 @@
 package com.npdinfosgroup.api.planner.persistence.query;
 
+import java.time.LocalDate;
 import java.util.Collection;
 
 import com.npdinfosgroup.api.planner.persistence.entity.RosterEntry;
@@ -64,6 +65,22 @@ public final class RosterEntrySpecifications {
 	public static Specification<RosterEntry> candidatesFor(long projectId, String terminatedStatus) {
 		return (root, query, cb) -> cb.and(cb.notEqual(root.get("statusCode"), terminatedStatus),
 				cb.or(cb.isNull(root.get(PROJECT_ID)), cb.notEqual(root.get(PROJECT_ID), projectId)));
+	}
+
+	/**
+	 * People with «En periodo de prueba» checked, not on Baja, whose day 90 is between two days, both
+	 * included (SCRUM-243).
+	 *
+	 * @param from first day
+	 * @param to last day
+	 * @param terminatedStatus status code of the people left out (Baja)
+	 * @return the filter
+	 */
+	public static Specification<RosterEntry> probationEndingBetween(LocalDate from, LocalDate to,
+			String terminatedStatus) {
+		return (root, query, cb) -> cb.and(cb.isTrue(root.get("onProbation")),
+				cb.notEqual(root.get("statusCode"), terminatedStatus),
+				cb.between(root.get("probationEndDate"), from, to));
 	}
 
 	/**
