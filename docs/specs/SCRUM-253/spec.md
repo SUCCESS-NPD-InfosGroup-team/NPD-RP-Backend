@@ -62,7 +62,7 @@ of CA-05. How the `planner` module reaches the history is a design matter (`plan
 | CA-02 | Entry content | The entry has the previous role and the new role, the previous and the new level, the client and project (text), the date of the change and who made it. The timeline (SCRUM-254) already returns these fields; the date is the day the change was saved, in business time (America/Bogota). |
 | CA-03 | No role change, no entry | A save that changes neither the role nor the level creates no entry, whatever else it changes. A save that changes nothing creates nothing. |
 | CA-04 | The entry cannot be edited | No operation lets anyone edit or delete a role-change entry, from this story or from the others that write entries (SCRUM-102, SCRUM-60, SCRUM-61): if one is ever given a way to edit or delete entries, it must refuse these with an error. There is no field to say "locked": the frontend draws the lock and "no se puede editar" from the entry type. |
-| CA-05 | No partial saves | The role change and its history entry are saved together or not at all. If the entry cannot be written, the role change is not saved either and the user gets an error in the usual ProblemDetails shape, with a Spanish message. |
+| CA-05 | No partial saves | The role change and its history entry are saved together or not at all. If the entry cannot be written, the role change is not saved either and the user gets an error in the usual ProblemDetails shape, with a Spanish message (the existing «no se guardó nada» one). |
 | CA-06 | What counts as a role change | A change of the role at the client or of the level creates an entry (see [above](#what-counts-as-a-role-ca-06)). A change of level from 1 to 2 gives an entry with level 1 before and level 2 after. |
 | CA-07 | Initial role at hire | Registering a person creates their "Rol inicial" entry, dated on the hire date, with the first role and level (no previous values), the same as the entries created for the existing employees. |
 
@@ -73,7 +73,7 @@ of CA-05. How the `planner` module reaches the history is a design matter (`plan
 - Creating the role-change entry from every operation of the table above that can change the role or level,
   in the same save (CA-01 to CA-06).
 - Creating the initial entry when a person is registered (CA-07).
-- The Spanish message of the new error (CA-05).
+- The error of CA-05, in the usual ProblemDetails shape and with an existing Spanish message.
 - Keeping the data of other operations (audit, versions, responses) as they are today.
 
 **Out of scope**
