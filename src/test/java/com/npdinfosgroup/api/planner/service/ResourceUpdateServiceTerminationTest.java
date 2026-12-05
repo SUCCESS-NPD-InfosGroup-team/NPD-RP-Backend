@@ -15,6 +15,7 @@ import java.util.List;
 import java.util.Optional;
 
 import com.npdinfosgroup.api.history.service.AuditService;
+import com.npdinfosgroup.api.history.service.RoleHistoryService;
 import com.npdinfosgroup.api.planner.dto.request.TerminateResourceCommand;
 import com.npdinfosgroup.api.planner.dto.response.ResourceResponse;
 import com.npdinfosgroup.api.planner.persistence.entity.Employee;
@@ -50,12 +51,14 @@ class ResourceUpdateServiceTerminationTest {
 
 	private final AuditService audit = mock();
 
+	private final RoleHistoryService roleHistory = mock();
+
 	private final ResourceMapper mapper = mock();
 
 	private final ResourceQueryService queries = mock();
 
 	private final ResourceUpdateService service = new ResourceUpdateService(validator, employees, queries, audit,
-			mapper);
+			mapper, roleHistory);
 
 	private final TerminateResourceCommand command = new TerminateResourceCommand(7, 2, TERMINATION_DATE,
 			(short) 1, "mperez");
@@ -101,6 +104,7 @@ class ResourceUpdateServiceTerminationTest {
 		assertThat(employee.getProjectEndDate()).isNull();
 		verify(employees).flush();
 		verify(employees).refresh(employee);
+		verify(roleHistory).recordRoleChange(eq(7L), any(), any(), eq("mperez"));
 	}
 
 	/** A resource that does not exist is a 404. */

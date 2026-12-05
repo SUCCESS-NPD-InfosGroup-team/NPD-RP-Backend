@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -19,6 +20,7 @@ import java.util.Optional;
 
 import com.npdinfosgroup.api.history.dto.AuditChange;
 import com.npdinfosgroup.api.history.service.AuditService;
+import com.npdinfosgroup.api.history.service.RoleHistoryService;
 import com.npdinfosgroup.api.planner.dto.request.UpdateResourceCommand;
 import com.npdinfosgroup.api.planner.dto.request.UpdateResourceRequest;
 import com.npdinfosgroup.api.planner.persistence.entity.Employee;
@@ -44,8 +46,10 @@ class ResourceUpdateServiceTest {
 
 	private final AuditService audit = mock();
 
+	private final RoleHistoryService roleHistory = mock();
+
 	private final ResourceUpdateService service = new ResourceUpdateService(validator, employees,
-			mock(ResourceQueryService.class), audit, mock(ResourceMapper.class));
+			mock(ResourceQueryService.class), audit, mock(ResourceMapper.class), roleHistory);
 
 	private final UpdateResourceCommand command = new UpdateResourceCommand(7, new UpdateResourceRequest("1045",
 			"Ana Torres", null, null, 1L, null, null, (short) 1, (short) 1, null, LocalDate.of(2026, 8, 3), false,
@@ -114,6 +118,17 @@ class ResourceUpdateServiceTest {
 		doThrow(failure).when(employees).flush();
 
 		assertThatThrownBy(() -> service.update(command)).isSameAs(failure);
+	}
+
+	/** A corrected hire date moves the initial role of the history with it. */
+	@Test
+	void movesTheInitialRoleWhenTheHireDateChanges() {
+		when(audit.recordChanges(any(), anyLong(), any(), any(), any())).thenReturn(1);
+
+		service.update(command);
+
+		verify(roleHistory).recordRoleChange(eq(7L), any(), any(), eq("mperez"));
+		verify(roleHistory).moveInitialRole(7L, LocalDate.of(2026, 8, 3));
 	}
 
 }
