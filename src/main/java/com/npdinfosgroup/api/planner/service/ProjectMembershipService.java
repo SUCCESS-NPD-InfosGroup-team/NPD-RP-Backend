@@ -7,7 +7,9 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.function.IntConsumer;
 
+import com.npdinfosgroup.api.history.dto.RoleSnapshot;
 import com.npdinfosgroup.api.history.service.AuditService;
+import com.npdinfosgroup.api.history.service.RoleHistoryService;
 import com.npdinfosgroup.api.planner.dto.request.AssignMembersCommand;
 import com.npdinfosgroup.api.planner.dto.request.MemberRef;
 import com.npdinfosgroup.api.planner.dto.request.RemoveMembersCommand;
@@ -56,6 +58,8 @@ public class ProjectMembershipService {
 
 	private final ResourceMapper mapper;
 
+	private final RoleHistoryService roleHistory;
+
 	/**
 	 * Creates the service.
 	 *
@@ -64,14 +68,17 @@ public class ProjectMembershipService {
 	 * @param validator checks the members and resolves their values
 	 * @param audit records the changes and who made the last one
 	 * @param mapper gives the audited values of a person
+	 * @param roleHistory writes the role-change entries of the history
 	 */
 	ProjectMembershipService(ProjectRepository projects, EmployeeRepository employees,
-			MemberAssignmentValidator validator, AuditService audit, ResourceMapper mapper) {
+			MemberAssignmentValidator validator, AuditService audit, ResourceMapper mapper,
+			RoleHistoryService roleHistory) {
 		this.projects = projects;
 		this.employees = employees;
 		this.validator = validator;
 		this.audit = audit;
 		this.mapper = mapper;
+		this.roleHistory = roleHistory;
 	}
 
 	/**
@@ -139,11 +146,13 @@ public class ProjectMembershipService {
 	}
 
 	/**
-	 * Changes every person in one write and audits each one like "Editar recurso"; afterwards each person
+	 * Changes every person in one write, audits each one like "Editar recurso" and writes the role-change
+	 * entry of each one whose role or level changed, all in the caller's transaction; afterwards each person
 	 * holds what the database saved, with its new version.
 	 */
 	private void writeAndAudit(List<Employee> people, IntConsumer change, String actor) {
 		List<Map<String, String>> before = people.stream().map(mapper::auditValues).toList();
+		List<RoleSnapshot> roles = people.stream().map(mapper::roleOf).toList();
 		for (int index = 0; index < people.size(); index++) {
 			change.accept(index);
 		}
@@ -154,6 +163,7 @@ public class ProjectMembershipService {
 			employees.refresh(employee);
 			audit.recordChanges(ResourceQueryService.AUDIT_ENTITY, employee.getId(), before.get(index),
 					mapper.auditValues(employee), actor);
+			roleHistory.recordRoleChange(employee.getId(), roles.get(index), mapper.roleOf(employee), actor);
 		}
 	}
 

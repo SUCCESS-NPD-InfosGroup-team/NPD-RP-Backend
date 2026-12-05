@@ -10,8 +10,8 @@ origin/develop...HEAD`) and keeps the current frontend working. What and why: [s
 | 1 | `docs/SCRUM-253-auto-log-role-changes-spec` | `spec.md`. | 110 | — | In review ([#158](https://github.com/SUCCESS-NPD-InfosGroup-team/NPD-RP-Backend/pull/158)) |
 | 2 | `docs/SCRUM-253-auto-log-role-changes-design` | `design.md`, this `plan.md` and two lines of the spec (the error of CA-05 needs no new message). | 223 | PR 1 | In review ([#159](https://github.com/SUCCESS-NPD-InfosGroup-team/NPD-RP-Backend/pull/159)) |
 | 3 | `feature/SCRUM-253-role-history-service` | `RoleHistoryService`, `RoleSnapshot` and the two repository methods (decisions 2, 4, 5). | 349 | PR 2 | In review ([#160](https://github.com/SUCCESS-NPD-InfosGroup-team/NPD-RP-Backend/pull/160)) |
-| 4 | `feature/SCRUM-253-role-history-register-edit` | Registration and edit (and Baja, end-date extension) write the entries; `ResourceMapper.roleOf`; the CA-05 rollback test (decisions 1, 3, 4, 5). | 391 | PR 3 | In review |
-| 5 | `feature/SCRUM-253-role-history-membership` | Assigning and removing people from a project write the entries (decision 3). | ~250 | PR 4 | Pending |
+| 4 | `feature/SCRUM-253-role-history-register-edit` | Registration and edit (and Baja, end-date extension) write the entries; `ResourceMapper.roleOf`; the CA-05 rollback test (decisions 1, 3, 4, 5). | 391 | PR 3 | In review ([#161](https://github.com/SUCCESS-NPD-InfosGroup-team/NPD-RP-Backend/pull/161)) |
+| 5 | `feature/SCRUM-253-role-history-membership` | Assigning and removing people from a project write the entries (decision 3). | 53 | PR 4 | In review |
 
 Each code PR states "Part N of 3 code PRs. Jira: SCRUM-253 (SCRUM-62)". From PR 3 on, each PR is stacked
 on the previous one. The service lands first and alone so the planner changes that use it stay small; until
