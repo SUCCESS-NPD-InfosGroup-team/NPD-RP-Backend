@@ -4,10 +4,12 @@ import org.springframework.boot.context.properties.EnableConfigurationProperties
 import org.springframework.context.annotation.Configuration;
 
 /**
- * Registers the schedule and the retry settings of the e-mail notices.
+ * Registers the settings of the e-mail notices: schedule, retries, links to the frontend and the
+ * recipients of each notice.
  */
 @Configuration(proxyBeanMethods = false)
-@EnableConfigurationProperties({ NoticeScheduleProperties.class, NoticeDeliveryProperties.class })
+@EnableConfigurationProperties({ NoticeScheduleProperties.class, NoticeDeliveryProperties.class,
+		NoticeLinkProperties.class, ClientContractEndProperties.class })
 class NoticeScheduleConfig {
 
 }
