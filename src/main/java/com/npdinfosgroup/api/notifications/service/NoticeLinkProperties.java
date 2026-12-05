@@ -47,4 +47,13 @@ public record NoticeLinkProperties(String frontendUrl) {
 				: Optional.of(frontendUrl + "/recursos/" + employeeId + "/historial");
 	}
 
+	/**
+	 * The «Arribos próximos» page of the frontend, with the assignments about to end (SCRUM-244).
+	 *
+	 * @return its URL, or empty when no frontend URL is configured
+	 */
+	public Optional<String> arrivalsUrl() {
+		return frontendUrl.isEmpty() ? Optional.empty() : Optional.of(frontendUrl + "/arribos-proximos");
+	}
+
 }
