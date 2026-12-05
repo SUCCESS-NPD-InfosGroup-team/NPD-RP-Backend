@@ -4,6 +4,7 @@ import java.util.List;
 import java.util.Map;
 
 import com.npdinfosgroup.api.history.service.AuditService;
+import com.npdinfosgroup.api.history.service.RoleHistoryService;
 import com.npdinfosgroup.api.planner.dto.request.RegisterResourceCommand;
 import com.npdinfosgroup.api.planner.dto.request.RegisterResourceRequest;
 import com.npdinfosgroup.api.planner.dto.response.ResourceResponse;
@@ -42,6 +43,8 @@ public class ResourceRegistrationService {
 
 	private final ResourceMapper mapper;
 
+	private final RoleHistoryService roleHistory;
+
 	/**
 	 * Creates the service.
 	 *
@@ -50,14 +53,16 @@ public class ResourceRegistrationService {
 	 * @param queries gives the situation of the saved record
 	 * @param audit records the initial values
 	 * @param mapper builds the response and the audited values
+	 * @param roleHistory writes the initial role of the history
 	 */
 	ResourceRegistrationService(ResourceRequestValidator validator, EmployeeRepository employees,
-			ResourceQueryService queries, AuditService audit, ResourceMapper mapper) {
+			ResourceQueryService queries, AuditService audit, ResourceMapper mapper, RoleHistoryService roleHistory) {
 		this.validator = validator;
 		this.employees = employees;
 		this.queries = queries;
 		this.audit = audit;
 		this.mapper = mapper;
+		this.roleHistory = roleHistory;
 	}
 
 	/**
@@ -108,6 +113,7 @@ public class ResourceRegistrationService {
 		employees.refresh(employee);
 		ResourceResponse response = mapper.toResponse(employee, queries.situationOf(id), command.actor(), 0);
 		audit.recordCreation(ResourceQueryService.AUDIT_ENTITY, id, mapper.auditValues(response), command.actor());
+		roleHistory.recordInitialRole(id, employee.getHireDate(), mapper.roleOf(employee), command.actor());
 		log.info("Resource {} registered", id);
 		return response;
 	}

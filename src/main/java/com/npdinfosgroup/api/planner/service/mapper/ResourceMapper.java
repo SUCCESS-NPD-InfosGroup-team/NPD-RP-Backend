@@ -10,6 +10,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 
+import com.npdinfosgroup.api.history.dto.RoleSnapshot;
 import com.npdinfosgroup.api.planner.dto.response.AssignmentProjectResponse;
 import com.npdinfosgroup.api.planner.dto.response.AssignmentResponse;
 import com.npdinfosgroup.api.planner.dto.response.CodeLabel;
@@ -140,6 +141,21 @@ public class ResourceMapper {
 	 */
 	public Map<String, String> auditValues(Employee employee) {
 		return auditValues(toResponse(employee, null, null, 0));
+	}
+
+	/**
+	 * The role and level of a stored person, with the client and project they are on as text, for the
+	 * role history. The role is the one at the client; without project it is empty, and so are the client
+	 * and project.
+	 *
+	 * @param employee the person, with its project and role loaded
+	 * @return the snapshot
+	 */
+	public RoleSnapshot roleOf(Employee employee) {
+		Project project = employee.getProject();
+		return new RoleSnapshot(employee.getClientRole() == null ? null : employee.getClientRole().getName(),
+				employee.getLevel(), project == null ? null : project.getClient().getName(),
+				project == null ? null : project.getName());
 	}
 
 	private AssignmentResponse assignment(Employee employee, LocalDate startDate) {

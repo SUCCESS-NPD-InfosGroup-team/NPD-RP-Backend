@@ -16,6 +16,7 @@ import java.util.List;
 import java.util.Optional;
 
 import com.npdinfosgroup.api.history.service.AuditService;
+import com.npdinfosgroup.api.history.service.RoleHistoryService;
 import com.npdinfosgroup.api.planner.dto.request.ExtendEndDateCommand;
 import com.npdinfosgroup.api.planner.dto.response.ResourceResponse;
 import com.npdinfosgroup.api.planner.persistence.entity.Employee;
@@ -51,12 +52,14 @@ class ResourceUpdateServiceExtensionTest {
 
 	private final AuditService audit = mock();
 
+	private final RoleHistoryService roleHistory = mock();
+
 	private final ResourceMapper mapper = mock();
 
 	private final ResourceQueryService queries = mock();
 
 	private final ResourceUpdateService service = new ResourceUpdateService(validator, employees, queries, audit,
-			mapper);
+			mapper, roleHistory);
 
 	private final ExtendEndDateCommand command = new ExtendEndDateCommand(7, 2, NEW_END, false, "mperez");
 
@@ -91,6 +94,7 @@ class ResourceUpdateServiceExtensionTest {
 		verify(validator).validateExtension(command);
 		verify(employees).flush();
 		verify(employees).refresh(employee);
+		verify(roleHistory).recordRoleChange(eq(7L), any(), any(), eq("mperez"));
 	}
 
 	/** "Indefinido" is saved as no end date. */

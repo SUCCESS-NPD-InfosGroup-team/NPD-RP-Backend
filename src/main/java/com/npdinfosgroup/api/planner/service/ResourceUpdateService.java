@@ -1,10 +1,14 @@
 package com.npdinfosgroup.api.planner.service;
 
+import java.time.LocalDate;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 
+import com.npdinfosgroup.api.history.dto.RoleSnapshot;
 import com.npdinfosgroup.api.history.service.AuditService;
+import com.npdinfosgroup.api.history.service.RoleHistoryService;
 import com.npdinfosgroup.api.planner.dto.request.ExtendEndDateCommand;
 import com.npdinfosgroup.api.planner.dto.request.TerminateResourceCommand;
 import com.npdinfosgroup.api.planner.dto.request.UpdateResourceCommand;
@@ -52,6 +56,8 @@ public class ResourceUpdateService {
 
 	private final ResourceMapper mapper;
 
+	private final RoleHistoryService roleHistory;
+
 	/**
 	 * Creates the service.
 	 *
@@ -60,14 +66,16 @@ public class ResourceUpdateService {
 	 * @param queries gives the situation of the saved record
 	 * @param audit records the changes and who made the last one
 	 * @param mapper builds the response and the audited values
+	 * @param roleHistory writes the role-change entries of the history
 	 */
 	ResourceUpdateService(ResourceRequestValidator validator, EmployeeRepository employees,
-			ResourceQueryService queries, AuditService audit, ResourceMapper mapper) {
+			ResourceQueryService queries, AuditService audit, ResourceMapper mapper, RoleHistoryService roleHistory) {
 		this.validator = validator;
 		this.employees = employees;
 		this.queries = queries;
 		this.audit = audit;
 		this.mapper = mapper;
+		this.roleHistory = roleHistory;
 	}
 
 	/**
@@ -95,7 +103,7 @@ public class ResourceUpdateService {
 			throw concurrentModification(employee);
 		}
 		short statusId = validator.validateUpdate(id, request, employee.getTerminationReasonId(), employee.isNpdLead());
-		Map<String, String> before = mapper.auditValues(employee);
+		Before before = before(employee);
 		ResourceFields.copy(request, statusId, employee);
 		if (request.npdLead() != null) {
 			employee.setNpdLead(request.npdLead());
@@ -128,7 +136,7 @@ public class ResourceUpdateService {
 			throw new ApiException(ErrorCode.RESOURCE_TERMINATED, List.of(), Map.of());
 		}
 		short terminatedId = validator.validateTermination(command, employee.getHireDate());
-		Map<String, String> before = mapper.auditValues(employee);
+		Before before = before(employee);
 		employee.setStatusId(terminatedId);
 		employee.setTerminationDate(command.terminationDate());
 		employee.setTerminationReasonId(command.reasonId());
@@ -165,22 +173,38 @@ public class ResourceUpdateService {
 			throw new ApiException(ErrorCode.NOT_PENDING_CONFIRMATION, List.of(), Map.of());
 		}
 		validator.validateExtension(command);
-		Map<String, String> before = mapper.auditValues(employee);
+		Before before = before(employee);
 		employee.setProjectEndDate(command.indefinite() ? null : command.endDate());
 		return saveAndAudit(employee, before, command.actor());
 	}
 
+	/** What an edit needs to know from before the change: the audited values, the role and the hire date. */
+	private record Before(Map<String, String> audit, RoleSnapshot role, LocalDate hireDate) {
+	}
+
+	private Before before(Employee employee) {
+		return new Before(mapper.auditValues(employee), mapper.roleOf(employee), employee.getHireDate());
+	}
+
 	/**
 	 * Saves the changed employee, audits every field that changed against the values before the
-	 * change, and builds the response. Without changes nothing is audited and the last actor is kept.
+	 * change, writes the role-change entry if the role or level changed, and builds the response.
+	 * Without changes nothing is audited or written and the last actor is kept. Everything is saved in the
+	 * caller's transaction: if the entry cannot be written, the change is not saved either.
 	 */
-	private ResourceResponse saveAndAudit(Employee employee, Map<String, String> before, String actor) {
+	private ResourceResponse saveAndAudit(Employee employee, Before before, String actor) {
 		long id = employee.getId();
 		save(employee);
 		// Loads what the database set: the new version, generated columns and the related catalogs
 		employees.refresh(employee);
-		int changes = audit.recordChanges(ResourceQueryService.AUDIT_ENTITY, id, before, mapper.auditValues(employee),
-				actor);
+		int changes = audit.recordChanges(ResourceQueryService.AUDIT_ENTITY, id, before.audit(),
+				mapper.auditValues(employee), actor);
+		if (changes > 0) {
+			roleHistory.recordRoleChange(id, before.role(), mapper.roleOf(employee), actor);
+			if (!Objects.equals(before.hireDate(), employee.getHireDate())) {
+				roleHistory.moveInitialRole(id, employee.getHireDate());
+			}
+		}
 		String updatedBy = changes > 0 ? actor : audit.findLastActor(ResourceQueryService.AUDIT_ENTITY, id).orElse(null);
 		log.info("Resource {} saved, {} field(s) changed", id, changes);
 		return mapper.toResponse(employee, queries.situationOf(id), updatedBy, queries.collaboratorsOf(id));
