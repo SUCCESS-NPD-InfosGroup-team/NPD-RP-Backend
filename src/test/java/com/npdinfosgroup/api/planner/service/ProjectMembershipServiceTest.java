@@ -86,6 +86,7 @@ class ProjectMembershipServiceTest {
 		jdbc.sql("DELETE FROM project WHERE name LIKE 'PM %'").update();
 		jdbc.sql("DELETE FROM client WHERE name LIKE 'PM %'").update();
 		jdbc.sql("DELETE FROM job_position WHERE name LIKE 'PM %'").update();
+		jdbc.sql("DELETE FROM client_role WHERE name LIKE 'PM %'").update();
 	}
 
 	/** Ana is added with the contract end, Beto is moved with his own date and loses the client contact. */
@@ -106,6 +107,31 @@ class ProjectMembershipServiceTest {
 				tuple("assignment.clientContactEmail", "jefe@banco.com", null));
 		assertThat(audit(ana)).contains(tuple("assignment.project", null, "PM Core QA"),
 				tuple("assignment.leader", null, "Lidia Lead"), tuple("assignment.endDate", null, "2027-03-31"));
+	}
+
+	/**
+	 * Ana gets a role at the client, which is a role change written with the client and project as text; Beto
+	 * keeps having none, so he gets nothing; and removing Ana from the project empties her role, which is
+	 * not recorded (HU-04).
+	 */
+	@Test
+	void writesTheRoleHistoryOfWhoseRoleChanged() {
+		long roleId = insert("INSERT INTO client_role (name) VALUES ('PM Developer') RETURNING id");
+
+		assign(new MemberAssignment(ana, 0, null, roleId, null, null, null), member(beto, 0));
+
+		assertThat(roleEntries(beto)).isEmpty();
+		assertThat(roleEntries(ana)).singleElement().satisfies(entry -> assertThat(entry).containsEntry("previous_role", null)
+			.containsEntry("new_role", "PM Developer")
+			.containsEntry("previous_level", 3)
+			.containsEntry("new_level", 3)
+			.containsEntry("client_name", "PM BANCO")
+			.containsEntry("project_name", "PM Core QA")
+			.containsEntry("created_by", ACTOR));
+
+		remove(new MemberRef(ana, 1));
+
+		assertThat(roleEntries(ana)).hasSize(1);
 	}
 
 	/** One wrong row stops the whole request: nobody is assigned and nothing is audited. */
@@ -220,6 +246,15 @@ class ProjectMembershipServiceTest {
 			.single()).isZero();
 		assertThat(jdbc.sql("SELECT count(*) FROM audit_log WHERE entity_type = 'employee'").query(Long.class).single())
 			.isZero();
+	}
+
+	private List<java.util.Map<String, Object>> roleEntries(long id) {
+		return jdbc.sql("""
+				SELECT previous_role, new_role, previous_level, new_level, client_name, project_name, created_by
+				FROM history_entry WHERE employee_id = :id AND type = 'ROLE_CHANGE' ORDER BY id""")
+			.param("id", id)
+			.query()
+			.listOfRows();
 	}
 
 	private List<Tuple> audit(long id) {
