@@ -2,8 +2,10 @@ package com.npdinfosgroup.api.history.persistence.repository;
 
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Optional;
 
 import com.npdinfosgroup.api.history.persistence.entity.HistoryEntry;
+import com.npdinfosgroup.api.history.persistence.entity.HistoryEntryType;
 import com.npdinfosgroup.api.history.persistence.query.TypeCount;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
@@ -40,5 +42,22 @@ public interface HistoryEntryRepository
 	 * @return the entries, newest event first and, for the same day, last logged first
 	 */
 	List<HistoryEntry> findByEmployeeIdOrderByEventDateDescIdDesc(long employeeId);
+
+	/**
+	 * The latest entry of a type, the last one logged: for role changes, the role and level a person holds.
+	 *
+	 * @param employeeId employee id
+	 * @param type entry type
+	 * @return the entry, or empty if the person has none of that type
+	 */
+	Optional<HistoryEntry> findFirstByEmployeeIdAndTypeOrderByIdDesc(long employeeId, HistoryEntryType type);
+
+	/**
+	 * The "Rol inicial" of a collaborator, the role at hire.
+	 *
+	 * @param employeeId employee id
+	 * @return the entry, or empty if the person has none
+	 */
+	Optional<HistoryEntry> findFirstByEmployeeIdAndInitialRoleTrue(long employeeId);
 
 }
