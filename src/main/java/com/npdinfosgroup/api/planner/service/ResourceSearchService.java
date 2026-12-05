@@ -16,6 +16,7 @@ import java.util.stream.Collectors;
 import com.npdinfosgroup.api.planner.dto.request.ResourceSearchCriteria;
 import com.npdinfosgroup.api.planner.dto.response.CodeLabel;
 import com.npdinfosgroup.api.planner.dto.response.IdName;
+import com.npdinfosgroup.api.planner.dto.response.ProbationEndingResource;
 import com.npdinfosgroup.api.planner.dto.response.ResourceGroupResponse;
 import com.npdinfosgroup.api.planner.dto.response.ResourceListItemResponse;
 import com.npdinfosgroup.api.planner.dto.response.ResourceSearchResponse;
@@ -25,6 +26,7 @@ import com.npdinfosgroup.api.planner.persistence.query.RosterGroup;
 import com.npdinfosgroup.api.planner.persistence.query.RosterEntrySpecifications;
 import com.npdinfosgroup.api.planner.persistence.repository.EmployeeRepository;
 import com.npdinfosgroup.api.planner.persistence.repository.RosterEntryRepository;
+import com.npdinfosgroup.api.planner.service.validator.ResourceRequestValidator;
 import com.npdinfosgroup.api.shared.dto.PageInfo;
 import com.npdinfosgroup.api.shared.exception.FieldErrorCode;
 import com.npdinfosgroup.api.shared.exception.FieldProblem;
@@ -71,6 +73,12 @@ public class ResourceSearchService {
 	private static final Sort ROSTER_ORDER = Sort.by(Order.asc("rosterGroup"), Order.asc("contractEndDate").nullsLast(),
 			Order.asc("clientName"), Order.asc("projectName"), Order.asc("projectId"),
 			Order.asc("projectEndDate").nullsLast(), Order.asc("fullName"), Order.asc("id"));
+
+	/** People whose probation is ending: soonest day 90 first, then by name. */
+	private static final Sort PROBATION_ORDER = Sort.by("probationEndDate", "fullName", "id");
+
+	/** Status of the people who left (Baja), who get no probation notice. */
+	private static final String TERMINATED = ResourceRequestValidator.TERMINATED;
 
 	private final RosterEntryRepository roster;
 
@@ -125,6 +133,25 @@ public class ResourceSearchService {
 			.toList();
 		return new ResourceSearchResponse(items, groups(page.getContent(), filters),
 				new PageInfo(page.getNumber(), page.getSize(), page.getTotalElements(), page.getTotalPages()));
+	}
+
+	/**
+	 * The people on probation, not on Baja, whose day 90 is between two days, both included, for the
+	 * probation end notice to Operations (SCRUM-243). Those on Licencia are included: they are still
+	 * employed and their evaluation is still due. The days are given by the caller, not read from the
+	 * clock, so a manual run can work as if it were another day.
+	 *
+	 * @param from first day, usually the day of the run
+	 * @param to last day
+	 * @return the people, soonest day 90 first, then by name; client, project and lead may be {@code null}
+	 */
+	@Transactional(readOnly = true)
+	public List<ProbationEndingResource> probationEndingBetween(LocalDate from, LocalDate to) {
+		return roster.findAll(RosterEntrySpecifications.probationEndingBetween(from, to, TERMINATED), PROBATION_ORDER)
+			.stream()
+			.map(row -> new ProbationEndingResource(row.getId(), row.getEmployeeCode(), row.getFullName(),
+					row.getClientName(), row.getProjectName(), row.getLeaderName(), row.getProbationEndDate()))
+			.toList();
 	}
 
 	/**
