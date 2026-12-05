@@ -1,2 +1,4 @@
 /mvnw text eol=lf
 *.cmd text eol=crlf
+# Attachments of the e-mail notices: never convert line endings (SCRUM-243)
+*.pdf binary
