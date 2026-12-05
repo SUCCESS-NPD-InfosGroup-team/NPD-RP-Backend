@@ -84,6 +84,22 @@ public final class RosterEntrySpecifications {
 	}
 
 	/**
+	 * Assignments in an active project, of people not on Baja, whose end date in the project is between
+	 * two days, both included (SCRUM-244). Indefinite assignments (no end date) never match.
+	 *
+	 * @param from first day
+	 * @param to last day
+	 * @param terminatedStatus status code of the people left out (Baja)
+	 * @return the filter
+	 */
+	public static Specification<RosterEntry> assignmentsEndingBetween(LocalDate from, LocalDate to,
+			String terminatedStatus) {
+		return (root, query, cb) -> cb.and(cb.isNotNull(root.get(PROJECT_ID)), cb.isTrue(root.get("projectActive")),
+				cb.notEqual(root.get("statusCode"), terminatedStatus),
+				cb.between(root.get("projectEndDate"), from, to));
+	}
+
+	/**
 	 * Collaborators «Sin proyecto»: people without a project who are not NPD leads (SCRUM-242).
 	 *
 	 * @return the filter

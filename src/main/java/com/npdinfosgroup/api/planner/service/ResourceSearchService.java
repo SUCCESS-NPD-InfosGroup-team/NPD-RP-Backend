@@ -14,6 +14,7 @@ import java.util.Set;
 import java.util.stream.Collectors;
 
 import com.npdinfosgroup.api.planner.dto.request.ResourceSearchCriteria;
+import com.npdinfosgroup.api.planner.dto.response.AssignmentEndingResource;
 import com.npdinfosgroup.api.planner.dto.response.CodeLabel;
 import com.npdinfosgroup.api.planner.dto.response.IdName;
 import com.npdinfosgroup.api.planner.dto.response.ProbationEndingResource;
@@ -77,7 +78,11 @@ public class ResourceSearchService {
 	/** People whose probation is ending: soonest day 90 first, then by name. */
 	private static final Sort PROBATION_ORDER = Sort.by("probationEndDate", "fullName", "id");
 
-	/** Status of the people who left (Baja), who get no probation notice. */
+	/** Assignments ending: soonest end first, then by client, project and name. */
+	private static final Sort ASSIGNMENT_END_ORDER = Sort.by("projectEndDate", "clientName", "projectName", "fullName",
+			"id");
+
+	/** Status of the people who left (Baja), who get no probation notice nor assignment end reminder. */
 	private static final String TERMINATED = ResourceRequestValidator.TERMINATED;
 
 	private final RosterEntryRepository roster;
@@ -151,6 +156,26 @@ public class ResourceSearchService {
 			.stream()
 			.map(row -> new ProbationEndingResource(row.getId(), row.getEmployeeCode(), row.getFullName(),
 					row.getClientName(), row.getProjectName(), row.getLeaderName(), row.getProbationEndDate()))
+			.toList();
+	}
+
+	/**
+	 * The assignments in an active project, of people not on Baja, whose end date in the project is
+	 * between two days, both included, for the assignment end reminder to Customer Success (SCRUM-244).
+	 * Indefinite assignments have no end date and are left out; people on Licencia are included. The days
+	 * are given by the caller, not read from the clock, so a manual run can work as if it were another day.
+	 *
+	 * @param from first day, usually the day of the run
+	 * @param to last day
+	 * @return the assignments by end date, then client, project and name; the lead may be {@code null}
+	 */
+	@Transactional(readOnly = true)
+	public List<AssignmentEndingResource> assignmentsEndingBetween(LocalDate from, LocalDate to) {
+		return roster.findAll(RosterEntrySpecifications.assignmentsEndingBetween(from, to, TERMINATED), ASSIGNMENT_END_ORDER)
+			.stream()
+			.map(row -> new AssignmentEndingResource(row.getId(), row.getEmployeeCode(), row.getFullName(),
+					row.getClientId(), row.getClientName(), row.getProjectId(), row.getProjectName(), row.getLeaderName(),
+					row.getProjectEndDate()))
 			.toList();
 	}
 
