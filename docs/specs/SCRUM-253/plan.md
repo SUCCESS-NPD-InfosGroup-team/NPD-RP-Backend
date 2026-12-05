@@ -8,8 +8,8 @@ origin/develop...HEAD`) and keeps the current frontend working. What and why: [s
 | # | Branch | Content | Est. lines | Depends on | Status |
 |---|--------|---------|------------|------------|--------|
 | 1 | `docs/SCRUM-253-auto-log-role-changes-spec` | `spec.md`. | 110 | — | In review ([#158](https://github.com/SUCCESS-NPD-InfosGroup-team/NPD-RP-Backend/pull/158)) |
-| 2 | `docs/SCRUM-253-auto-log-role-changes-design` | `design.md`, this `plan.md` and two lines of the spec (the error of CA-05 needs no new message). | 223 | PR 1 | Pending |
-| 3 | `feature/SCRUM-253-role-history-service` | `RoleHistoryService`, `RoleSnapshot` and the two repository methods (decisions 2, 4, 5). | ~330 | PR 2 | Pending |
+| 2 | `docs/SCRUM-253-auto-log-role-changes-design` | `design.md`, this `plan.md` and two lines of the spec (the error of CA-05 needs no new message). | 223 | PR 1 | In review ([#159](https://github.com/SUCCESS-NPD-InfosGroup-team/NPD-RP-Backend/pull/159)) |
+| 3 | `feature/SCRUM-253-role-history-service` | `RoleHistoryService`, `RoleSnapshot` and the two repository methods (decisions 2, 4, 5). | 349 | PR 2 | In review |
 | 4 | `feature/SCRUM-253-role-history-register-edit` | Registration and edit (and Baja, end-date extension) write the entries; `ResourceMapper.roleOf`; the CA-05 rollback test (decisions 1, 3, 4, 5). | ~370 | PR 3 | Pending |
 | 5 | `feature/SCRUM-253-role-history-membership` | Assigning and removing people from a project write the entries (decision 3). | ~250 | PR 4 | Pending |
 
@@ -22,7 +22,7 @@ PR 4 passes 400 lines, the existing-test updates go to their own PR before it.
 
 - `history/dto/RoleSnapshot` (role, level, client, project).
 - `HistoryEntryRepository`: `findFirstByEmployeeIdAndTypeOrderByIdDesc` and
-  `findFirstByEmployeeIdAndTypeAndInitialRoleTrue`.
+  `findFirstByEmployeeIdAndInitialRoleTrue`.
 - `history/service/RoleHistoryService` with `recordInitialRole`, `recordRoleChange` and `moveInitialRole`
   (`@Transactional`, `saveAndFlush`, `Clock`), with Javadoc.
 - `RoleHistoryServiceTest`: every row of the table of design decision 2, the initial role with and without

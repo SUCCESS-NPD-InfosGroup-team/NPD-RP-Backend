@@ -139,7 +139,7 @@ history/dto/RoleSnapshot                         (role, level, client, project: 
 history/service/RoleHistoryService               (public: recordInitialRole, recordRoleChange, moveInitialRole)
 history/persistence/repository/HistoryEntryRepository
     + Optional<HistoryEntry> findFirstByEmployeeIdAndTypeOrderByIdDesc(long employeeId, HistoryEntryType type)
-    + Optional<HistoryEntry> findFirstByEmployeeIdAndTypeAndInitialRoleTrue(long employeeId, HistoryEntryType type)
+    + Optional<HistoryEntry> findFirstByEmployeeIdAndInitialRoleTrue(long employeeId)
 planner/service/mapper/ResourceMapper           + roleOf(Employee): RoleSnapshot
 planner/service/ResourceRegistrationService      + RoleHistoryService (constructor)
 planner/service/ResourceUpdateService            + RoleHistoryService (constructor)
