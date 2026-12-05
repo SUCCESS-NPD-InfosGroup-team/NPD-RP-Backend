@@ -13,7 +13,8 @@ import org.springframework.test.web.servlet.client.RestTestClient;
 
 /**
  * The manual run of the notices in dev mode (SCRUM-27 design, Decision 5), end to end: the JSON the E2E
- * tests read and who can call it. No notice rule exists yet, so every count is 0.
+ * tests read and who can call it. What each rule sends is tested with the rule (e.g. SCRUM-194), so here
+ * only the shape of the answer is checked: the log sender never fails, so nothing is pending or failed.
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = "app.dev-mode=true")
 @AutoConfigureRestTestClient
@@ -31,8 +32,8 @@ class NoticeRunControllerTest {
 		post(RUNS, "operations-administrator").expectStatus()
 			.isOk()
 			.expectBody()
-			.jsonPath("$.recorded").isEqualTo(0)
-			.jsonPath("$.sent").isEqualTo(0)
+			.jsonPath("$.recorded").isNumber()
+			.jsonPath("$.sent").isNumber()
 			.jsonPath("$.pending").isEqualTo(0)
 			.jsonPath("$.failed").isEqualTo(0);
 	}
