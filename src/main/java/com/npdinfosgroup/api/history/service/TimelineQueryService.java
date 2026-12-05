@@ -3,9 +3,11 @@ package com.npdinfosgroup.api.history.service;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import com.npdinfosgroup.api.history.dto.request.TimelineCriteria;
 import com.npdinfosgroup.api.history.dto.response.DateRange;
@@ -13,6 +15,7 @@ import com.npdinfosgroup.api.history.dto.response.TimelineCounts;
 import com.npdinfosgroup.api.history.dto.response.TimelineEntryResponse;
 import com.npdinfosgroup.api.history.dto.response.TimelineResponse;
 import com.npdinfosgroup.api.history.dto.response.TimelineSummaryResponse;
+import com.npdinfosgroup.api.history.persistence.entity.EvaluationKind;
 import com.npdinfosgroup.api.history.persistence.entity.HistoryEntry;
 import com.npdinfosgroup.api.history.persistence.entity.HistoryEntryType;
 import com.npdinfosgroup.api.history.persistence.query.HistoryEntrySpecifications;
@@ -75,6 +78,23 @@ public class TimelineQueryService {
 		this.catalogs = catalogs;
 		this.mapper = mapper;
 		this.clock = clock;
+	}
+
+	/**
+	 * Of some collaborators, the ones whose probation evaluation is already logged, for the probation end
+	 * notice (SCRUM-243): those get no more notices. Only an evaluation of kind «periodo de prueba» counts;
+	 * an additional one does not. One query for all of them.
+	 *
+	 * @param employeeIds employee ids; may be empty
+	 * @return the ids with a probation evaluation; empty without querying when none is given
+	 */
+	@Transactional(readOnly = true)
+	public Set<Long> withProbationEvaluation(Collection<Long> employeeIds) {
+		if (employeeIds.isEmpty()) {
+			return Set.of();
+		}
+		return Set.copyOf(repository.findEmployeesWithEvaluation(employeeIds, HistoryEntryType.EVALUATION,
+				EvaluationKind.PROBATION));
 	}
 
 	/**
