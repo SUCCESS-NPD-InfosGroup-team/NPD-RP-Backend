@@ -36,4 +36,15 @@ public record NoticeLinkProperties(String frontendUrl) {
 		return frontendUrl.isEmpty() ? Optional.empty() : Optional.of(frontendUrl + "/proyectos/" + projectId);
 	}
 
+	/**
+	 * The history of a collaborator in the frontend, where Operations logs the evaluation (SCRUM-243).
+	 *
+	 * @param employeeId employee id
+	 * @return its URL, or empty when no frontend URL is configured
+	 */
+	public Optional<String> historyUrl(long employeeId) {
+		return frontendUrl.isEmpty() ? Optional.empty()
+				: Optional.of(frontendUrl + "/recursos/" + employeeId + "/historial");
+	}
+
 }
