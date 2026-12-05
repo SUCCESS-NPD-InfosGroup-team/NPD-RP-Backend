@@ -1,9 +1,11 @@
 package com.npdinfosgroup.api.history.persistence.repository;
 
 import java.time.LocalDate;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
+import com.npdinfosgroup.api.history.persistence.entity.EvaluationKind;
 import com.npdinfosgroup.api.history.persistence.entity.HistoryEntry;
 import com.npdinfosgroup.api.history.persistence.entity.HistoryEntryType;
 import com.npdinfosgroup.api.history.persistence.query.TypeCount;
@@ -59,5 +61,20 @@ public interface HistoryEntryRepository
 	 * @return the entry, or empty if the person has none
 	 */
 	Optional<HistoryEntry> findFirstByEmployeeIdAndInitialRoleTrue(long employeeId);
+
+	/**
+	 * Of some collaborators, the ones with at least one evaluation of a kind, in one query for the
+	 * probation end notice (SCRUM-243).
+	 *
+	 * @param ids employee ids, not empty
+	 * @param type {@link HistoryEntryType#EVALUATION}
+	 * @param kind kind of evaluation, e.g. {@link EvaluationKind#PROBATION}
+	 * @return the ids that have one, each once
+	 */
+	@Query("""
+			SELECT DISTINCT e.employeeId FROM HistoryEntry e
+			WHERE e.employeeId IN :ids AND e.type = :type AND e.evaluationKind = :kind""")
+	List<Long> findEmployeesWithEvaluation(@Param("ids") Collection<Long> ids, @Param("type") HistoryEntryType type,
+			@Param("kind") EvaluationKind kind);
 
 }
