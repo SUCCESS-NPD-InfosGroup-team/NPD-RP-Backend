@@ -127,10 +127,13 @@ The e-mail is user-facing text, so it lives in `messages.properties` in Spanish 
 read with `MessageSource` and `Locale.forLanguageTag("es-CO")`:
 
 ```properties
-notice.client-contract-end.subject=Fin de contrato próximo: {0} · {1} ({2} días)
+notice.client-contract-end.subject=Fin de contrato próximo: {0} · {1} ({2})
 notice.client-contract-end.subject.no-sales=[Sin destinatario de Sales] {0}
 notice.client-contract-end.title=Un contrato con cliente está por terminar
-notice.client-contract-end.intro=El contrato de {0} para el proyecto {1} termina el {2}, en {3} días. Revisa la renovación con el cliente.
+notice.client-contract-end.intro=El contrato de {0} para el proyecto {1} termina el {2} ({3}). Revisa la renovación con el cliente.
+notice.client-contract-end.days={0} días
+notice.client-contract-end.days.one=1 día
+notice.client-contract-end.days.today=hoy
 notice.client-contract-end.column.client=Cliente
 notice.client-contract-end.column.project=Proyecto
 notice.client-contract-end.column.end=Fin de contrato
@@ -139,8 +142,8 @@ notice.client-contract-end.column.team=Colaboradores
 notice.client-contract-end.action=Ver proyecto
 ```
 
-- The subject names client and project (spec CA-10, Q-3 assumption); "0 días" reads as "hoy" through a
-  separate key `notice.client-contract-end.days.today=hoy` used in subject and intro.
+- The subject names client and project (spec CA-10, Q-3 assumption). The days left are one text used in
+  the subject, the intro and the table: «N días», «1 día» or «hoy» (`days`, `days.one`, `days.today`).
 - Dates as `dd/MM/yyyy`. One table row: client, project, end date, days left, team size (spec CA-01).
 - The rendering into the shared layout, the sender (`app.mail.from`, the Operations group account) and the
   plain-text body are SCRUM-28's.
