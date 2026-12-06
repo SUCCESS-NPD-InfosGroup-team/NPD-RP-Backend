@@ -1,0 +1,129 @@
+package com.npdinfosgroup.api.insights.web;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.http.HttpHeaders.AUTHORIZATION;
+
+import java.sql.Types;
+import java.util.List;
+
+import com.npdinfosgroup.api.TestSecurityConfiguration;
+import com.npdinfosgroup.api.TestcontainersConfiguration;
+import com.npdinfosgroup.api.insights.dto.DashboardIndicators;
+import com.npdinfosgroup.api.insights.dto.DashboardSummaryResponse;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.resttestclient.autoconfigure.AutoConfigureRestTestClient;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.context.annotation.Import;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.test.web.servlet.client.RestTestClient;
+
+/**
+ * The Tablero summary through the API (SCRUM-256), end to end: the JSON the frontend reads and who can
+ * read it. The counting rules are tested in {@code RosterEntryRepositoryTest},
+ * {@code CurrentResourceCountTest}, {@code UpcomingEventSpecificationsTest} and
+ * {@code DashboardServiceTest}.
+ */
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
+@AutoConfigureRestTestClient
+@Import({ TestcontainersConfiguration.class, TestSecurityConfiguration.class })
+class DashboardControllerTest {
+
+	private static final String SUMMARY = "/api/v1/insights/dashboard/summary";
+
+	private static final String ADMIN = "operations-administrator";
+
+	@Autowired
+	private RestTestClient client;
+
+	@Autowired
+	private JdbcClient jdbc;
+
+	/** Deletes the rows of the test. */
+	@AfterEach
+	void cleanUp() {
+		jdbc.sql("DELETE FROM employee WHERE code LIKE 'DC-%'").update();
+		jdbc.sql("DELETE FROM project WHERE name LIKE 'DC %'").update();
+		jdbc.sql("DELETE FROM client WHERE name LIKE 'DC %'").update();
+		jdbc.sql("DELETE FROM job_position WHERE name LIKE 'DC %'").update();
+	}
+
+	/**
+	 * Two clients with collaborators (one internal) and one person on Baja: the JSON has both clients
+	 * with their counts and flags, and the cards grow by what the test adds, whatever else the database
+	 * has.
+	 */
+	@Test
+	void summarisesTheClientsAndTheCards() {
+		DashboardIndicators before = read().indicators();
+		long positionId = insert("INSERT INTO job_position (name) VALUES ('DC Analista') RETURNING id");
+		long acme = insert("INSERT INTO client (name) VALUES ('DC ACME') RETURNING id");
+		long npd = insert("INSERT INTO client (name, is_internal) VALUES ('DC NPD', true) RETURNING id");
+		long portal = insert("INSERT INTO project (client_id, name) VALUES (" + acme + ", 'DC Portal') RETURNING id");
+		long admin = insert("INSERT INTO project (client_id, name) VALUES (" + npd + ", 'DC Admin') RETURNING id");
+		insertEmployee("DC-1", positionId, portal, "ACTIVO");
+		insertEmployee("DC-2", positionId, portal, "LICENCIA");
+		insertEmployee("DC-3", positionId, portal, "BAJA");
+		insertEmployee("DC-4", positionId, admin, "ACTIVO");
+
+		summary(ADMIN).expectStatus()
+			.isOk()
+			.expectBody()
+			.jsonPath("$.clients[?(@.name == 'DC ACME')].id").isEqualTo(List.of((int) acme))
+			.jsonPath("$.clients[?(@.name == 'DC ACME')].resources").isEqualTo(List.of(2))
+			.jsonPath("$.clients[?(@.name == 'DC ACME')].internal").isEqualTo(List.of(false))
+			.jsonPath("$.clients[?(@.name == 'DC NPD')].resources").isEqualTo(List.of(1))
+			.jsonPath("$.clients[?(@.name == 'DC NPD')].internal").isEqualTo(List.of(true))
+			.jsonPath("$.indicators.internalClients[?(@ == 'DC NPD')]").isEqualTo(List.of("DC NPD"));
+		DashboardSummaryResponse after = read();
+		assertThat(after.indicators().activeResources()).isEqualTo(before.activeResources() + 3);
+		assertThat(after.indicators().withoutClientRole()).isEqualTo(before.withoutClientRole() + 3);
+		assertThat(after.indicators().clients()).isEqualTo(before.clients() + 2).isEqualTo(after.clients().size());
+		assertThat(after.indicators().activeProjects()).isEqualTo(before.activeProjects() + 2);
+		assertThat(after.indicators().withoutClientRolePercent()).isBetween(0, 100);
+	}
+
+	/** CA-08: every other role gets 403. */
+	@ParameterizedTest
+	@ValueSource(strings = { "npd-leader", "customer-success", "guest" })
+	void forbidsTheOtherRoles(String role) {
+		summary(role).expectStatus().isForbidden().expectBody().jsonPath("$.code").isEqualTo("FORBIDDEN");
+	}
+
+	/** CA-08: without a token, 401. */
+	@Test
+	void requiresAToken() {
+		client.get().uri(SUMMARY).exchange().expectStatus().isUnauthorized().expectBody().jsonPath("$.code")
+			.isEqualTo("UNAUTHORIZED");
+	}
+
+	private DashboardSummaryResponse read() {
+		return summary(ADMIN).expectStatus().isOk().expectBody(DashboardSummaryResponse.class).returnResult()
+			.getResponseBody();
+	}
+
+	private RestTestClient.ResponseSpec summary(String token) {
+		return client.get().uri(SUMMARY).header(AUTHORIZATION, "Bearer " + token).exchange();
+	}
+
+	private long insert(String sql) {
+		return jdbc.sql(sql).query(Long.class).single();
+	}
+
+	private void insertEmployee(String code, long positionId, Long project, String status) {
+		jdbc.sql("""
+				INSERT INTO employee (code, full_name, gender_id, job_position_id, level, hire_date, status_id,
+				                      project_id)
+				VALUES (:code, :code, (SELECT id FROM gender WHERE code = 'F'), :position, 3, DATE '2025-01-06',
+				        (SELECT id FROM resource_status WHERE code = :status), :project)""")
+			.param("code", code)
+			.param("position", positionId)
+			.param("status", status)
+			.param("project", project, Types.BIGINT)
+			.update();
+	}
+
+}
