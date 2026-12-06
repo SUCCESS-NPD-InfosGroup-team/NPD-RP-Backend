@@ -23,6 +23,7 @@ import com.npdinfosgroup.api.planner.persistence.query.ProjectLead;
 import com.npdinfosgroup.api.planner.persistence.query.ProjectSummarySpecifications;
 import com.npdinfosgroup.api.planner.persistence.repository.ClientRepository;
 import com.npdinfosgroup.api.planner.persistence.repository.EmployeeRepository;
+import com.npdinfosgroup.api.planner.persistence.repository.ProjectRepository;
 import com.npdinfosgroup.api.planner.persistence.repository.ProjectSummaryRepository;
 import com.npdinfosgroup.api.planner.service.validator.ResourceRequestValidator;
 import com.npdinfosgroup.api.shared.dto.PageInfo;
@@ -66,6 +67,8 @@ public class ProjectQueryService {
 
 	private final ProjectSummaryRepository projectSummaries;
 
+	private final ProjectRepository projects;
+
 	private final EmployeeRepository employees;
 
 	private final Clock clock;
@@ -75,13 +78,15 @@ public class ProjectQueryService {
 	 *
 	 * @param clients checks that the client exists
 	 * @param projectSummaries projects with their team counts
+	 * @param projects the stored projects, for the count of the active ones
 	 * @param employees gives the NPD leads of each project
 	 * @param clock gives today for the days to the contract end
 	 */
 	ProjectQueryService(ClientRepository clients, ProjectSummaryRepository projectSummaries,
-			EmployeeRepository employees, Clock clock) {
+			ProjectRepository projects, EmployeeRepository employees, Clock clock) {
 		this.clients = clients;
 		this.projectSummaries = projectSummaries;
+		this.projects = projects;
 		this.employees = employees;
 		this.clock = clock;
 	}
@@ -136,6 +141,17 @@ public class ProjectQueryService {
 		long pending = projects.stream().mapToLong(p -> countOf(p.getPendingConfirmation())).sum();
 		return new ProjectKpisResponse(projects.size(), clientCount, withoutTeam, endingSoon, pending,
 				employees.countWithoutProject(ACTIVE_STATUS));
+	}
+
+	/**
+	 * How many projects are active, with or without a team, for the «Clientes» card of the Tablero
+	 * (SCRUM-256): the same projects as the «Proyectos» KPI of the projects list without filters.
+	 *
+	 * @return the number of active projects
+	 */
+	@Transactional(readOnly = true)
+	public long countActive() {
+		return projects.countByActiveTrue();
 	}
 
 	/**

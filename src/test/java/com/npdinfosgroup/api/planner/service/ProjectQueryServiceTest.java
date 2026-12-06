@@ -20,6 +20,7 @@ import com.npdinfosgroup.api.planner.persistence.entity.ProjectSummary;
 import com.npdinfosgroup.api.planner.persistence.query.ProjectLead;
 import com.npdinfosgroup.api.planner.persistence.repository.ClientRepository;
 import com.npdinfosgroup.api.planner.persistence.repository.EmployeeRepository;
+import com.npdinfosgroup.api.planner.persistence.repository.ProjectRepository;
 import com.npdinfosgroup.api.planner.persistence.repository.ProjectSummaryRepository;
 import com.npdinfosgroup.api.shared.exception.NotFoundException;
 import org.junit.jupiter.api.Test;
@@ -41,10 +42,12 @@ class ProjectQueryServiceTest {
 
 	private final ProjectSummaryRepository summaries = mock();
 
+	private final ProjectRepository projects = mock();
+
 	private final EmployeeRepository employees = mock();
 
 	private final ProjectQueryService service = new ProjectQueryService(mock(ClientRepository.class), summaries,
-			employees, CLOCK);
+			projects, employees, CLOCK);
 
 	private final ProjectSearchCriteria noFilters = new ProjectSearchCriteria(null, null, null, null, null, false);
 
@@ -127,6 +130,14 @@ class ProjectQueryServiceTest {
 		assertThat(header.indefiniteCount()).isZero();
 		assertThat(header.leads()).isEmpty();
 		assertThatThrownBy(() -> service.get(9L)).isInstanceOf(NotFoundException.class);
+	}
+
+	/** The «Clientes» card of the Tablero (SCRUM-256) counts every active project, with or without a team. */
+	@Test
+	void countsTheActiveProjects() {
+		when(projects.countByActiveTrue()).thenReturn(30L);
+
+		assertThat(service.countActive()).isEqualTo(30);
 	}
 
 	/** Blank text does not filter; the rest is stripped and cut at 150 characters. */

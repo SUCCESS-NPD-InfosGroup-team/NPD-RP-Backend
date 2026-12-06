@@ -5,6 +5,7 @@ import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.EnumMap;
+import java.util.EnumSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -55,6 +56,10 @@ public class UpcomingEventQueryService {
 
 	/** Events the strip of Recursos shows. */
 	static final int NEAREST = 4;
+
+	/** The ends of the «Vencen en 30 días» card of the Tablero: no vacation starts. */
+	static final Set<UpcomingEventType> END_TYPES = EnumSet.of(UpcomingEventType.CONTRACT_END,
+			UpcomingEventType.ASSIGNMENT_END, UpcomingEventType.PROBATION_END);
 
 	private final UpcomingEventRepository events;
 
@@ -126,6 +131,20 @@ public class UpcomingEventQueryService {
 				query -> query.sortBy(LIST_ORDER).limit(NEAREST).all());
 		return new UpcomingEventsStripResponse(SUMMARY_WINDOW_DAYS, total,
 				nearest.stream().map(event -> toResponse(event, today)).toList());
+	}
+
+	/**
+	 * How many contract, assignment and probation ends are due between today and the next 30 days, for
+	 * the «Vencen en 30 días» card of the Tablero (SCRUM-256). Unlike the strip total, it leaves out the
+	 * vacation starts and the pending confirmations, which have already ended.
+	 *
+	 * @return the number of ends
+	 */
+	@Transactional(readOnly = true)
+	public long countEndsWithin30Days() {
+		LocalDate today = LocalDate.now(clock);
+		return events.count(UpcomingEventSpecifications.upcoming(today, today.plusDays(SUMMARY_WINDOW_DAYS))
+			.and(UpcomingEventSpecifications.ofKinds(END_TYPES)));
 	}
 
 	/**

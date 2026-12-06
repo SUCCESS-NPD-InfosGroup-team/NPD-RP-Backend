@@ -1,6 +1,7 @@
 package com.npdinfosgroup.api.planner.persistence.query;
 
 import java.time.LocalDate;
+import java.util.Collection;
 
 import com.npdinfosgroup.api.planner.dto.request.UpcomingEventType;
 import com.npdinfosgroup.api.planner.persistence.entity.Employee;
@@ -68,6 +69,17 @@ public final class UpcomingEventSpecifications {
 					cb.greaterThanOrEqualTo(root.get("date"), today));
 			default -> (root, query, cb) -> cb.equal(root.get("kind"), type.name());
 		};
+	}
+
+	/**
+	 * Events whose kind in the view is one of some types. Only meant for the types stored as a kind;
+	 * {@code PENDING_CONFIRMATION} is not one, it is an {@code ASSIGNMENT_END} already passed.
+	 *
+	 * @param types types of the view rows to keep
+	 * @return the filter
+	 */
+	public static Specification<UpcomingEvent> ofKinds(Collection<UpcomingEventType> types) {
+		return (root, query, cb) -> root.get("kind").in(types.stream().map(UpcomingEventType::name).toList());
 	}
 
 	/**

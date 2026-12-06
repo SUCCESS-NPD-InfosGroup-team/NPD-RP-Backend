@@ -17,20 +17,23 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 /**
- * The counts per client of the Tablero (SCRUM-256), without a database: Baja is the status left out,
- * and each row keeps its order and values.
+ * The counts of the Tablero (SCRUM-256), without a database: Baja is the status left out, and each row
+ * of the counts per client keeps its order and values.
  */
 class ResourceQueryServiceTest {
+
+	private EmployeeRepository employees;
 
 	private RosterEntryRepository roster;
 
 	private ResourceQueryService service;
 
-	/** The service with a mocked roster. */
+	/** The service with mocked employees and roster. */
 	@BeforeEach
 	void createService() {
+		employees = mock(EmployeeRepository.class);
 		roster = mock(RosterEntryRepository.class);
-		service = new ResourceQueryService(mock(EmployeeRepository.class), mock(ResourceSituationRepository.class),
+		service = new ResourceQueryService(employees, mock(ResourceSituationRepository.class),
 				roster, mock(AuditService.class), mock(ResourceMapper.class));
 	}
 
@@ -50,6 +53,16 @@ class ResourceQueryServiceTest {
 		when(roster.countByClient("BAJA")).thenReturn(List.of());
 
 		assertThat(service.clientHeadcounts()).isEmpty();
+	}
+
+	/** «Recursos activos» and «Rol no especificado» count everyone but Baja. */
+	@Test
+	void countsTheCurrentCollaboratorsWithoutBaja() {
+		when(employees.countByStatus_CodeNot("BAJA")).thenReturn(161L);
+		when(employees.countByClientRoleIdIsNullAndStatus_CodeNot("BAJA")).thenReturn(46L);
+
+		assertThat(service.countCurrent()).isEqualTo(161);
+		assertThat(service.countCurrentWithoutClientRole()).isEqualTo(46);
 	}
 
 }
