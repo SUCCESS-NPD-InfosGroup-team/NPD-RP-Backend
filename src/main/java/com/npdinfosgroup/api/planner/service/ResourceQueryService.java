@@ -1,6 +1,9 @@
 package com.npdinfosgroup.api.planner.service;
 
+import java.util.List;
+
 import com.npdinfosgroup.api.history.service.AuditService;
+import com.npdinfosgroup.api.planner.dto.response.ClientHeadcountResponse;
 import com.npdinfosgroup.api.planner.dto.response.IdName;
 import com.npdinfosgroup.api.planner.dto.response.ItemsResponse;
 import com.npdinfosgroup.api.planner.dto.response.ResourceResponse;
@@ -8,6 +11,7 @@ import com.npdinfosgroup.api.planner.persistence.entity.Employee;
 import com.npdinfosgroup.api.planner.persistence.entity.ResourceSituation;
 import com.npdinfosgroup.api.planner.persistence.repository.EmployeeRepository;
 import com.npdinfosgroup.api.planner.persistence.repository.ResourceSituationRepository;
+import com.npdinfosgroup.api.planner.persistence.repository.RosterEntryRepository;
 import com.npdinfosgroup.api.planner.service.mapper.ResourceMapper;
 import com.npdinfosgroup.api.planner.service.validator.ResourceRequestValidator;
 import com.npdinfosgroup.api.shared.exception.NotFoundException;
@@ -27,6 +31,8 @@ public class ResourceQueryService {
 
 	private final ResourceSituationRepository situations;
 
+	private final RosterEntryRepository roster;
+
 	private final AuditService audit;
 
 	private final ResourceMapper mapper;
@@ -36,13 +42,15 @@ public class ResourceQueryService {
 	 *
 	 * @param employees the stored resources
 	 * @param situations the situation calculated for each resource
+	 * @param roster the rows Recursos lists, for the counts per client
 	 * @param audit gives who changed the resource last
 	 * @param mapper builds the response
 	 */
-	ResourceQueryService(EmployeeRepository employees, ResourceSituationRepository situations, AuditService audit,
-			ResourceMapper mapper) {
+	ResourceQueryService(EmployeeRepository employees, ResourceSituationRepository situations,
+			RosterEntryRepository roster, AuditService audit, ResourceMapper mapper) {
 		this.employees = employees;
 		this.situations = situations;
+		this.roster = roster;
 		this.audit = audit;
 		this.mapper = mapper;
 	}
@@ -85,6 +93,23 @@ public class ResourceQueryService {
 			.stream()
 			.map(lead -> new IdName(lead.getId(), lead.getFullName()))
 			.toList());
+	}
+
+	/**
+	 * How many current collaborators each client has, for the "Recursos por cliente" chart of the Tablero
+	 * (SCRUM-256). Baja is left out and Licencia counted; each count equals what Recursos lists when
+	 * filtered by that client without Baja.
+	 *
+	 * @return one entry per client with collaborators, from the largest to the smallest, ties by name;
+	 * empty without collaborators
+	 */
+	@Transactional(readOnly = true)
+	public List<ClientHeadcountResponse> clientHeadcounts() {
+		return roster.countByClient(ResourceRequestValidator.TERMINATED)
+			.stream()
+			.map(row -> new ClientHeadcountResponse(row.clientId(), row.clientName(), row.internal(),
+					row.resources()))
+			.toList();
 	}
 
 	/**

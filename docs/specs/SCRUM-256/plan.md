@@ -5,8 +5,8 @@ How: [design.md](design.md).
 
 | # | Branch | Depends on | Estimate | Status |
 |---|--------|------------|----------|--------|
-| 0 | `docs/SCRUM-256-client-metrics-spec` | — | 301 lines | In review |
-| 1 | `feature/SCRUM-256-client-headcount` | PR 0 | ~280 lines | Pending |
+| 0 | `docs/SCRUM-256-client-metrics-spec` | — | 301 lines | Merged ([#179](https://github.com/SUCCESS-NPD-InfosGroup-team/NPD-RP-Backend/pull/179)) |
+| 1 | `feature/SCRUM-256-client-headcount` | PR 0 | 266 lines | In review |
 | 2 | `feature/SCRUM-256-dashboard-counts` | PR 0 | ~300 lines | Pending |
 | 3 | `feature/SCRUM-256-dashboard-service` | PR 1, PR 2 | ~230 lines | Pending |
 | 4 | `feature/SCRUM-256-dashboard-endpoint` | PR 3 | ~250 lines | Pending |

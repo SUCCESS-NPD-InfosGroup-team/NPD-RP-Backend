@@ -1,8 +1,13 @@
 package com.npdinfosgroup.api.planner.persistence.repository;
 
+import java.util.List;
+
 import com.npdinfosgroup.api.planner.persistence.entity.RosterEntry;
+import com.npdinfosgroup.api.planner.persistence.query.ClientHeadcount;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
+import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.Repository;
+import org.springframework.data.repository.query.Param;
 
 /**
  * Rows of the roster, from the {@code resource_v} view (read only), filtered with
@@ -11,5 +16,22 @@ import org.springframework.data.repository.Repository;
  */
 public interface RosterEntryRepository
 		extends Repository<RosterEntry, Long>, JpaSpecificationExecutor<RosterEntry>, RosterGroupTotals {
+
+	/**
+	 * How many collaborators each client has, from the same rows Recursos lists: each person counts once,
+	 * on the client of their project, even when the project is inactive. People without a project have
+	 * no client and are left out. {@code resource_v} has no internal flag, so the client is joined by id.
+	 *
+	 * @param terminatedStatus status code of the people left out (Baja)
+	 * @return one row per client with collaborators, from the largest to the smallest, ties by name
+	 */
+	@Query("""
+			SELECT new com.npdinfosgroup.api.planner.persistence.query.ClientHeadcount(
+			       r.clientId, r.clientName, c.internal, count(r))
+			FROM RosterEntry r JOIN Client c ON c.id = r.clientId
+			WHERE r.clientId IS NOT NULL AND r.statusCode <> :terminatedStatus
+			GROUP BY r.clientId, r.clientName, c.internal
+			ORDER BY count(r) DESC, r.clientName ASC""")
+	List<ClientHeadcount> countByClient(@Param("terminatedStatus") String terminatedStatus);
 
 }
