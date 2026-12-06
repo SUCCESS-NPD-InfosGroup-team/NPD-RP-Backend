@@ -8,8 +8,8 @@ How: [design.md](design.md).
 | 0 | `docs/SCRUM-256-client-metrics-spec` | — | 301 lines | Merged ([#179](https://github.com/SUCCESS-NPD-InfosGroup-team/NPD-RP-Backend/pull/179)) |
 | 1 | `feature/SCRUM-256-client-headcount` | PR 0 | 266 lines | Merged ([#180](https://github.com/SUCCESS-NPD-InfosGroup-team/NPD-RP-Backend/pull/180)) |
 | 2 | `feature/SCRUM-256-dashboard-counts` | PR 0 | 253 lines | Merged ([#181](https://github.com/SUCCESS-NPD-InfosGroup-team/NPD-RP-Backend/pull/181)) |
-| 3 | `feature/SCRUM-256-dashboard-service` | PR 1, PR 2 | 190 lines | In review |
-| 4 | `feature/SCRUM-256-dashboard-endpoint` | PR 3 | ~250 lines | Pending |
+| 3 | `feature/SCRUM-256-dashboard-service` | PR 1, PR 2 | 190 lines | Merged ([#182](https://github.com/SUCCESS-NPD-InfosGroup-team/NPD-RP-Backend/pull/182)) |
+| 4 | `feature/SCRUM-256-dashboard-endpoint` | PR 3 | 213 lines | In review |
 
 PRs 1 and 2 are independent after PR 0; PR 3 needs both. The frontend (SCRUM-257) works against the
 contract of `design.md` until PR 4 is merged.
@@ -56,5 +56,6 @@ Design: contract 1 and Security.
 
 - `insights/web/DashboardController` with its OpenAPI description (200, 401, 403, 500).
 - `SecurityConfig`: `GET /api/*/insights/**` only for the Operations administrator.
-- Tests: `DashboardControllerTest` (JSON shape, empty data with zeros, 401, 403 for each other role, 200).
+- Tests: `DashboardControllerTest` (JSON shape, the cards growing by the rows the test adds, 401, 403 for
+  each other role).
 - After merging, the frontend (SCRUM-257) can replace the local calculation of the Tablero.

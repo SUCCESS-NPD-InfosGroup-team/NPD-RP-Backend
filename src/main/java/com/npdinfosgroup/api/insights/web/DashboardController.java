@@ -1,0 +1,73 @@
+package com.npdinfosgroup.api.insights.web;
+
+import com.npdinfosgroup.api.insights.dto.DashboardSummaryResponse;
+import com.npdinfosgroup.api.insights.service.DashboardService;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.Schema;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import org.springframework.http.ProblemDetail;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+/**
+ * The Tablero (HE-07): the figures the Operations administrator sees at a glance. Read only; only that
+ * role can open it (CA-08 of SCRUM-256).
+ */
+@RestController
+@RequestMapping("/api/{version}/insights/dashboard")
+@Tag(name = "Tablero", description = "Indicadores y gráficos del Tablero, solo para Operations administrator")
+class DashboardController {
+
+	private static final String PROBLEM_JSON = "application/problem+json";
+
+	private final DashboardService dashboard;
+
+	/**
+	 * Creates the controller.
+	 *
+	 * @param dashboard builds the figures
+	 */
+	DashboardController(DashboardService dashboard) {
+		this.dashboard = dashboard;
+	}
+
+	/**
+	 * The "Recursos por cliente" chart and the four cards of the Tablero, calculated from the current
+	 * data on each request.
+	 *
+	 * @return 200 with the cards and the clients; also 200 without collaborators, with every number in 0
+	 */
+	@GetMapping(path = "/summary", version = "v1")
+	@Operation(summary = "Resumen del Tablero", description = """
+			Gráfico «Recursos por cliente» y las cuatro tarjetas del Tablero (HE-07 HU-01). Sin parámetros: \
+			resume toda la base, sin filtros. Solo Operations administrator, solo lectura.
+
+			- `clients`: cada cliente con colaboradores, de mayor a menor y, si empatan, por nombre. Cada \
+			colaborador cuenta una vez, en el cliente de su proyecto, aunque el proyecto esté inactivo. No \
+			cuentan los de Baja ni los que no tienen proyecto. El número coincide con Recursos filtrado por \
+			ese cliente sin Baja. Se devuelven todos los clientes con su nombre completo.
+			- `indicators.activeResources`: todos los que no están de Baja (Licencia incluida), con o sin \
+			proyecto. `clients` es el número de clientes del gráfico, `activeProjects` los proyectos \
+			activos con o sin equipo e `internalClients` los clientes internos del gráfico.
+			- `indicators.dueIn30Days`: fines de contrato, de asignación y de periodo de prueba entre hoy y \
+			hoy + 30 días. No cuenta inicios de vacaciones ni pendientes de confirmación.
+			- `indicators.withoutClientRole`: los que no están de Baja y no tienen rol en el cliente; \
+			`withoutClientRolePercent` es su porcentaje sobre `activeResources`, entero y redondeado.
+			- Sin colaboradores responde 200 con `clients` vacío y todos los números en 0.
+			- Se calcula en cada petición; las fechas usan la zona America/Bogota.""")
+	@ApiResponse(responseCode = "200", description = "Las tarjetas y el gráfico")
+	@ApiResponse(responseCode = "401", description = "Sin token o token inválido (`UNAUTHORIZED`)",
+			content = @Content(mediaType = PROBLEM_JSON, schema = @Schema(implementation = ProblemDetail.class)))
+	@ApiResponse(responseCode = "403", description = "El rol no es Operations administrator (`FORBIDDEN`)",
+			content = @Content(mediaType = PROBLEM_JSON, schema = @Schema(implementation = ProblemDetail.class)))
+	@ApiResponse(responseCode = "500", description = "Error inesperado, por ejemplo sin base de datos (`INTERNAL_ERROR`)",
+			content = @Content(mediaType = PROBLEM_JSON, schema = @Schema(implementation = ProblemDetail.class)))
+	ResponseEntity<DashboardSummaryResponse> summary() {
+		return ResponseEntity.ok(dashboard.summary());
+	}
+
+}

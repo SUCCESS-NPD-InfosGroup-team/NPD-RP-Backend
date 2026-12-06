@@ -69,6 +69,8 @@ class SecurityConfig {
 				.requestMatchers(HttpMethod.GET, "/api/*/history/resources/*/last-change").hasAnyRole(Role.realmNames())
 				// The rest of the history: read-only for Sales / Customer Success, no access for the other roles
 				.requestMatchers(HttpMethod.GET, "/api/*/history/**").hasAnyRole(operationsAdministrator, customerSuccess)
+				// The Tablero and its figures: only Operations administrators (SCRUM-256)
+				.requestMatchers(HttpMethod.GET, "/api/*/insights/**").hasRole(operationsAdministrator)
 				// User management, whatever the method: only Operations administrators
 				.requestMatchers("/api/*/access/**").hasRole(operationsAdministrator)
 				// Default deny: a valid token without a known role reaches nothing

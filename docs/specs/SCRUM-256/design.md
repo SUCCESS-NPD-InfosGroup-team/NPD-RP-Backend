@@ -162,7 +162,7 @@ No parameters: the figures have no filters (SCRUM-262 adds them).
 | `CurrentResourceCountTest` (Testcontainers) | «Recursos activos» and «Rol no especificado»: Baja out, Licencia and people without a project in, only people without a role in the second one. |
 | `UpcomingEventSpecificationsTest` (Testcontainers) | `ofKinds`: the three end types within 30 days; vacation starts and pending confirmations out. |
 | `DashboardServiceTest` (mocked planner services) | Indicators, `internalClients`, percentage rounding, zero collaborators (no division by zero). |
-| `DashboardControllerTest` (Testcontainers, random port) | JSON shape, empty data with zeros, 401 without a token, 403 for every other role, 200 for Operations administrator. |
+| `DashboardControllerTest` (Testcontainers, random port) | JSON shape, and the cards growing by the rows the test adds (Baja out, Licencia in, internal client), 401 without a token, 403 for every other role. The answer without collaborators is covered by `DashboardServiceTest`. |
 
 ## Outside the repository
 
