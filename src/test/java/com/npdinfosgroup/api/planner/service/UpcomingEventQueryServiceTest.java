@@ -148,6 +148,27 @@ class UpcomingEventQueryServiceTest {
 		verify(events, never()).findAll(any(Specification.class), any(Pageable.class));
 	}
 
+	/**
+	 * The «Vencen en 30 días» card of the Tablero (SCRUM-256): one count, nothing read. Which events it
+	 * keeps is tested against the view in {@code UpcomingEventSpecificationsTest}.
+	 */
+	@Test
+	@SuppressWarnings("unchecked")
+	void countsTheEndsOfTheNextThirtyDays() {
+		when(events.count(any(Specification.class))).thenReturn(5L);
+
+		assertThat(service.countEndsWithin30Days()).isEqualTo(5);
+		verify(events).count(any(Specification.class));
+		verify(events, never()).findAll(any(Specification.class), any(Pageable.class));
+	}
+
+	/** The ends are the contract, assignment and probation ends; vacation starts are not ends. */
+	@Test
+	void endsAreNotVacations() {
+		assertThat(UpcomingEventQueryService.END_TYPES).containsExactlyInAnyOrder(UpcomingEventType.CONTRACT_END,
+				UpcomingEventType.ASSIGNMENT_END, UpcomingEventType.PROBATION_END);
+	}
+
 	/** Only the windows of the "Ventana" filter are accepted, before any query. */
 	@Test
 	void rejectsOtherWindows() {

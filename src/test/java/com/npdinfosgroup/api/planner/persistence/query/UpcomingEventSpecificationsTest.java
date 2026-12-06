@@ -2,6 +2,7 @@ package com.npdinfosgroup.api.planner.persistence.query;
 
 import static com.npdinfosgroup.api.planner.UpcomingEventFixture.TODAY;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.tuple;
 
 import java.time.LocalDate;
 import java.util.List;
@@ -86,6 +87,24 @@ class UpcomingEventSpecificationsTest {
 		assertThat(dates(banesco.and(type(UpcomingEventType.ASSIGNMENT_END)))).containsExactly(TODAY.plusDays(10));
 		assertThat(dates(banesco.and(type(UpcomingEventType.CONTRACT_END)))).containsExactly(TODAY.plusDays(20));
 		assertThat(dates(banesco.and(type(UpcomingEventType.PROBATION_END)))).containsExactly(TODAY.plusDays(10));
+	}
+
+	/**
+	 * The ends of the «Vencen en 30 días» card (SCRUM-256): contract, assignment and probation ends, but
+	 * neither vacation starts nor the passed assignment ends.
+	 */
+	@Test
+	void keepsOnlyTheEnds() {
+		Specification<UpcomingEvent> ends = UpcomingEventSpecifications.ofKinds(List.of(UpcomingEventType.CONTRACT_END,
+				UpcomingEventType.ASSIGNMENT_END, UpcomingEventType.PROBATION_END));
+		assertThat(events.findAll(UpcomingEventSpecifications.ofClient(fixture.banescoId)
+			.and(UpcomingEventSpecifications.upcoming(TODAY, TODAY.plusDays(30)))
+			.and(ends), Sort.by("date", "kind")))
+			.extracting(UpcomingEvent::getKind, UpcomingEvent::getDate)
+			.containsExactly(tuple("ASSIGNMENT_END", TODAY.plusDays(10)), tuple("PROBATION_END", TODAY.plusDays(10)),
+					tuple("CONTRACT_END", TODAY.plusDays(20)));
+		assertThat(events.findAll(UpcomingEventSpecifications.ofClient(fixture.tigoId).and(window(45)).and(ends)))
+			.isEmpty();
 	}
 
 	/**

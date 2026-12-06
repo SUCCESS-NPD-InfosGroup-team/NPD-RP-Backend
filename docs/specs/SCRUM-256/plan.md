@@ -6,8 +6,8 @@ How: [design.md](design.md).
 | # | Branch | Depends on | Estimate | Status |
 |---|--------|------------|----------|--------|
 | 0 | `docs/SCRUM-256-client-metrics-spec` | — | 301 lines | Merged ([#179](https://github.com/SUCCESS-NPD-InfosGroup-team/NPD-RP-Backend/pull/179)) |
-| 1 | `feature/SCRUM-256-client-headcount` | PR 0 | 266 lines | In review |
-| 2 | `feature/SCRUM-256-dashboard-counts` | PR 0 | ~300 lines | Pending |
+| 1 | `feature/SCRUM-256-client-headcount` | PR 0 | 266 lines | Merged ([#180](https://github.com/SUCCESS-NPD-InfosGroup-team/NPD-RP-Backend/pull/180)) |
+| 2 | `feature/SCRUM-256-dashboard-counts` | PR 0 | 253 lines | In review |
 | 3 | `feature/SCRUM-256-dashboard-service` | PR 1, PR 2 | ~230 lines | Pending |
 | 4 | `feature/SCRUM-256-dashboard-endpoint` | PR 3 | ~250 lines | Pending |
 
@@ -36,9 +36,10 @@ Design: Decision 3 and Decision 4.
   `ResourceQueryService.countCurrent()` and `countCurrentWithoutClientRole()`.
 - `ProjectQueryService.countActive()` (uses the existing `ProjectRepository.countByActiveTrue()`).
 - `UpcomingEventSpecifications.ofKinds(...)` and `UpcomingEventQueryService.countEndsWithin30Days()`.
-- Tests: `ResourceQueryServiceTest`, `ProjectQueryServiceTest`, `UpcomingEventSpecificationsTest`,
-  `UpcomingEventQueryServiceTest` (three end types in the window; vacations, pending confirmations and
-  day 31 out; Bogota date at 23:30).
+- Tests: `CurrentResourceCountTest` (both employee counts against the database: Baja out, Licencia and
+  people without a project in), `UpcomingEventSpecificationsTest` (the three end types; vacations and
+  pending confirmations out), and `ResourceQueryServiceTest`, `ProjectQueryServiceTest` and
+  `UpcomingEventQueryServiceTest` without database.
 
 ## 3. Dashboard service — part 3 of 4
 

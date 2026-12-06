@@ -159,7 +159,8 @@ No parameters: the figures have no filters (SCRUM-262 adds them).
 | Test | What |
 |------|------|
 | `RosterEntryRepositoryTest` (Testcontainers) | Counts per client, Baja out, Licencia in, inactive project on its client, people without a project out, internal flag, order and tie by name. CA-03: each count equals the Recursos search filtered by that client. |
-| `UpcomingEventQueryServiceTest` | The new count: the three end types in the window; vacations, pending confirmations and day 31 out; Bogota date at 23:30. |
+| `CurrentResourceCountTest` (Testcontainers) | «Recursos activos» and «Rol no especificado»: Baja out, Licencia and people without a project in, only people without a role in the second one. |
+| `UpcomingEventSpecificationsTest` (Testcontainers) | `ofKinds`: the three end types within 30 days; vacation starts and pending confirmations out. |
 | `DashboardServiceTest` (mocked planner services) | Indicators, `internalClients`, percentage rounding, zero collaborators (no division by zero). |
 | `DashboardControllerTest` (Testcontainers, random port) | JSON shape, empty data with zeros, 401 without a token, 403 for every other role, 200 for Operations administrator. |
 

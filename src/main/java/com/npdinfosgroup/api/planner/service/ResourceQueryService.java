@@ -82,6 +82,28 @@ public class ResourceQueryService {
 	}
 
 	/**
+	 * How many current collaborators there are, for the «Recursos activos» card of the Tablero
+	 * (SCRUM-256): everyone not on Baja, Licencia included, with or without a project.
+	 *
+	 * @return the number of collaborators
+	 */
+	@Transactional(readOnly = true)
+	public long countCurrent() {
+		return employees.countByStatus_CodeNot(ResourceRequestValidator.TERMINATED);
+	}
+
+	/**
+	 * How many current collaborators have no role in the client, for the «Rol no especificado» card of
+	 * the Tablero (SCRUM-256). Same people as {@link #countCurrent()}.
+	 *
+	 * @return the number of collaborators without a role
+	 */
+	@Transactional(readOnly = true)
+	public long countCurrentWithoutClientRole() {
+		return employees.countByClientRoleIdIsNullAndStatus_CodeNot(ResourceRequestValidator.TERMINATED);
+	}
+
+	/**
 	 * The NPD leads that can be chosen for a collaborator: employees who lead at least one and are not
 	 * on Baja, by name.
 	 *
