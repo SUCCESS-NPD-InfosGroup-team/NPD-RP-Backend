@@ -65,6 +65,9 @@ public enum ErrorCode {
 	 */
 	NOT_PENDING_CONFIRMATION(HttpStatus.CONFLICT),
 
+	/** The collaborator is on Baja and cannot receive history entries such as recognitions; nothing was saved. */
+	COLLABORATOR_TERMINATED(HttpStatus.CONFLICT),
+
 	/** The database could not be reached; nothing was saved and the request can be retried. */
 	SERVICE_UNAVAILABLE(HttpStatus.SERVICE_UNAVAILABLE),
 

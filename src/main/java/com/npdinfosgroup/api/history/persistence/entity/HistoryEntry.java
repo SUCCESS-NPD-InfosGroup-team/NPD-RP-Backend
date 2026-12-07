@@ -12,6 +12,8 @@ import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import lombok.Getter;
+import org.hibernate.annotations.Generated;
+import org.hibernate.generator.EventType;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 
@@ -85,6 +87,7 @@ public class HistoryEntry {
 	@Column(name = "created_by", nullable = false, length = 150)
 	private String createdBy;
 
+	@Generated(event = EventType.INSERT)
 	@Column(name = "created_at", insertable = false, updatable = false)
 	private Instant createdAt;
 
