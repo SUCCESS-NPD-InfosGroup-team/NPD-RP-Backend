@@ -9,10 +9,12 @@ How: [design.md](design.md).
 | 1 | `feature/SCRUM-256-client-headcount` | PR 0 | 266 lines | Merged ([#180](https://github.com/SUCCESS-NPD-InfosGroup-team/NPD-RP-Backend/pull/180)) |
 | 2 | `feature/SCRUM-256-dashboard-counts` | PR 0 | 253 lines | Merged ([#181](https://github.com/SUCCESS-NPD-InfosGroup-team/NPD-RP-Backend/pull/181)) |
 | 3 | `feature/SCRUM-256-dashboard-service` | PR 1, PR 2 | 190 lines | Merged ([#182](https://github.com/SUCCESS-NPD-InfosGroup-team/NPD-RP-Backend/pull/182)) |
-| 4 | `feature/SCRUM-256-dashboard-endpoint` | PR 3 | 213 lines | In review |
+| 4 | `feature/SCRUM-256-dashboard-endpoint` | PR 3 | 213 lines | Merged ([#183](https://github.com/SUCCESS-NPD-InfosGroup-team/NPD-RP-Backend/pull/183)) |
+| 5 | `fix/SCRUM-256-exclude-unspecified-client` | PR 4 | 74 lines | In review |
 
 PRs 1 and 2 are independent after PR 0; PR 3 needs both. The frontend (SCRUM-257) works against the
-contract of `design.md` until PR 4 is merged.
+contract of `design.md` until PR 4 is merged. PR 5 was added after the frontend integration: the
+imported «No especificado» client was counted as a client.
 
 ## 0. Spec, design and plan — docs
 
@@ -59,3 +61,12 @@ Design: contract 1 and Security.
 - Tests: `DashboardControllerTest` (JSON shape, the cards growing by the rows the test adds, 401, 403 for
   each other role).
 - After merging, the frontend (SCRUM-257) can replace the local calculation of the Tablero.
+
+## 5. Leave out «No especificado» — fix after part 4
+
+Design: Decision 2 (`c.active = true`).
+
+- The query of `RosterEntryRepository.countByClient` only counts active clients, and the OpenAPI
+  description of the summary says so.
+- Tests: `RosterEntryRepositoryTest` (an inactive client with current people is not in the chart) and
+  `DashboardControllerTest` (it is not a client of the JSON nor of the «Clientes» card).

@@ -49,7 +49,9 @@ class DashboardController {
 			- `clients`: cada cliente con colaboradores, de mayor a menor y, si empatan, por nombre. Cada \
 			colaborador cuenta una vez, en el cliente de su proyecto, aunque el proyecto esté inactivo. No \
 			cuentan los de Baja ni los que no tienen proyecto. El número coincide con Recursos filtrado por \
-			ese cliente sin Baja. Se devuelven todos los clientes con su nombre completo.
+			ese cliente sin Baja. Se devuelven todos los clientes con su nombre completo. El cliente \
+			importado «No especificado» (personas importadas sin cliente ni proyecto) no es una barra ni \
+			cuenta en `indicators.clients`; sus personas sí cuentan en `activeResources`.
 			- `indicators.activeResources`: todos los que no están de Baja (Licencia incluida), con o sin \
 			proyecto. `clients` es el número de clientes del gráfico, `activeProjects` los proyectos \
 			activos con o sin equipo e `internalClients` los clientes internos del gráfico.
