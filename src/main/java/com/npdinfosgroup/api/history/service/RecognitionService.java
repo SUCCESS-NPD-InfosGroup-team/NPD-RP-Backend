@@ -1,19 +1,10 @@
 package com.npdinfosgroup.api.history.service;
 
-import java.time.Clock;
-import java.time.LocalDate;
-import java.util.List;
-import java.util.Map;
-
 import com.npdinfosgroup.api.history.dto.request.LogRecognitionCommand;
 import com.npdinfosgroup.api.history.dto.response.TimelineEntryResponse;
 import com.npdinfosgroup.api.history.persistence.entity.HistoryEntry;
 import com.npdinfosgroup.api.history.persistence.entity.HistoryEntryType;
-import com.npdinfosgroup.api.history.persistence.repository.HistoryEntryRepository;
-import com.npdinfosgroup.api.history.service.mapper.TimelineMapper;
 import com.npdinfosgroup.api.history.service.validator.RecognitionRequestValidator;
-import com.npdinfosgroup.api.planner.service.ResourceQueryService;
-import com.npdinfosgroup.api.planner.service.validator.ResourceRequestValidator;
 import com.npdinfosgroup.api.shared.exception.ApiException;
 import com.npdinfosgroup.api.shared.exception.ErrorCode;
 import com.npdinfosgroup.api.shared.exception.NotFoundException;
@@ -31,32 +22,19 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class RecognitionService {
 
-	private final HistoryEntryRepository repository;
-
-	private final ResourceQueryService resources;
+	private final HistoryEntryLogger logger;
 
 	private final RecognitionRequestValidator validator;
-
-	private final TimelineMapper mapper;
-
-	private final Clock clock;
 
 	/**
 	 * Creates the service.
 	 *
-	 * @param repository history entries
-	 * @param resources the collaborator's record (planner), for the 404 and the Baja check
+	 * @param logger the collaborator checks, the date and the save shared by every logged entry
 	 * @param validator the rules of the title and the description
-	 * @param mapper builds the card returned, the same the timeline returns
-	 * @param clock business clock, for the day of the recognition
 	 */
-	RecognitionService(HistoryEntryRepository repository, ResourceQueryService resources,
-			RecognitionRequestValidator validator, TimelineMapper mapper, Clock clock) {
-		this.repository = repository;
-		this.resources = resources;
+	RecognitionService(HistoryEntryLogger logger, RecognitionRequestValidator validator) {
+		this.logger = logger;
 		this.validator = validator;
-		this.mapper = mapper;
-		this.clock = clock;
 	}
 
 	/**
@@ -73,19 +51,15 @@ public class RecognitionService {
 	 */
 	@Transactional
 	public TimelineEntryResponse log(LogRecognitionCommand command) {
-		String status = resources.get(command.employeeId()).status().code();
-		if (ResourceRequestValidator.TERMINATED.equals(status)) {
-			throw new ApiException(ErrorCode.COLLABORATOR_TERMINATED, List.of(), Map.of());
-		}
+		logger.requireLoggable(command.employeeId());
 		LogRecognitionCommand recognition = validator.validate(command);
 		HistoryEntry entry = new HistoryEntry();
 		entry.setEmployeeId(recognition.employeeId());
 		entry.setType(HistoryEntryType.RECOGNITION);
-		entry.setEventDate(LocalDate.now(clock));
 		entry.setTitle(recognition.title());
 		entry.setDescription(recognition.description());
 		entry.setCreatedBy(recognition.actor());
-		return mapper.toEntry(repository.saveAndFlush(entry), Map.of());
+		return logger.save(entry);
 	}
 
 }

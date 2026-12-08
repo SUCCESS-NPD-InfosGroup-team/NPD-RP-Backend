@@ -154,7 +154,7 @@ class RecognitionControllerTest {
 			.update();
 		post(ADMIN, employeeId, VALID).expectStatus().isEqualTo(409).expectBody()
 			.jsonPath("$.code").isEqualTo("COLLABORATOR_TERMINATED")
-			.jsonPath("$.detail").isEqualTo("El colaborador está de Baja: no se pueden registrar reconocimientos. No se guardó nada.");
+			.jsonPath("$.detail").isEqualTo("El colaborador está de Baja: no se pueden registrar entradas en su historial. No se guardó nada.");
 		assertThat(repository.findByEmployeeIdOrderByEventDateDescIdDesc(employeeId)).isEmpty();
 	}
 

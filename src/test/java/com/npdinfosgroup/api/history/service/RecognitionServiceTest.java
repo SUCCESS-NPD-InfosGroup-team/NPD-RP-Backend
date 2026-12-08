@@ -59,8 +59,9 @@ class RecognitionServiceTest {
 	/** An active collaborator; the repository gives the row an id and the moment it was logged. */
 	@BeforeEach
 	void setUp() {
-		service = new RecognitionService(repository, resources, new RecognitionRequestValidator(),
-				new TimelineMapper(), Clock.fixed(NOW, BOGOTA));
+		service = new RecognitionService(
+				new HistoryEntryLogger(repository, resources, new TimelineMapper(), Clock.fixed(NOW, BOGOTA)),
+				new RecognitionRequestValidator());
 		when(resources.get(EMPLOYEE)).thenReturn(collaborator);
 		givenStatus("ACTIVO");
 		when(repository.saveAndFlush(any())).thenAnswer(invocation -> {
