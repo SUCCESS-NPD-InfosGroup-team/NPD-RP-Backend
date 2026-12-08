@@ -20,7 +20,9 @@ public interface RosterEntryRepository
 	/**
 	 * How many collaborators each client has, from the same rows Recursos lists: each person counts once,
 	 * on the client of their project, even when the project is inactive. People without a project have
-	 * no client and are left out. {@code resource_v} has no internal flag, so the client is joined by id.
+	 * no client and are left out, and so are the people of an inactive client: the imported «No
+	 * especificado» one, which is not a real client. {@code resource_v} has no internal flag, so the client
+	 * is joined by id.
 	 *
 	 * @param terminatedStatus status code of the people left out (Baja)
 	 * @return one row per client with collaborators, from the largest to the smallest, ties by name
@@ -29,7 +31,7 @@ public interface RosterEntryRepository
 			SELECT new com.npdinfosgroup.api.planner.persistence.query.ClientHeadcount(
 			       r.clientId, r.clientName, c.internal, count(r))
 			FROM RosterEntry r JOIN Client c ON c.id = r.clientId
-			WHERE r.clientId IS NOT NULL AND r.statusCode <> :terminatedStatus
+			WHERE r.clientId IS NOT NULL AND r.statusCode <> :terminatedStatus AND c.active = true
 			GROUP BY r.clientId, r.clientName, c.internal
 			ORDER BY count(r) DESC, r.clientName ASC""")
 	List<ClientHeadcount> countByClient(@Param("terminatedStatus") String terminatedStatus);

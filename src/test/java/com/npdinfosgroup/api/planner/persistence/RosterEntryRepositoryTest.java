@@ -20,7 +20,7 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 
 /**
  * The collaborators of each client (SCRUM-256), counted over {@code resource_v}: Baja out, Licencia in,
- * people on an inactive project on its client, people without a project out.
+ * people on an inactive project on its client, people without a project or of an inactive client out.
  */
 @SpringBootTest
 @Import(TestcontainersConfiguration.class)
@@ -45,7 +45,8 @@ class RosterEntryRepositoryTest {
 	/**
 	 * GT ACME: two active, one on Licencia and one on Baja in an active project, plus one active in an
 	 * inactive project. GT BETA and the internal GT NPD: two each. GT VACIO: only one person on Baja.
-	 * Two people without a project, one of them an NPD lead.
+	 * GT NO ESPECIFICADO, inactive like the imported «No especificado»: one active person. Two people
+	 * without a project, one of them an NPD lead.
 	 */
 	@BeforeEach
 	void createRoster() {
@@ -60,6 +61,9 @@ class RosterEntryRepositoryTest {
 		long beta = insertProject(betaId, "GT Beta");
 		long admin = insertProject(npdId, "GT Administracion");
 		long empty = insertProject(emptyId, "GT Vacio");
+		long unspecifiedId = insert("INSERT INTO client (name, active) VALUES ('GT NO ESPECIFICADO', false) RETURNING id");
+		long unspecified = insertProject(unspecifiedId, "GT No especificado");
+		jdbc.sql("UPDATE project SET active = false WHERE id = :id").param("id", unspecified).update();
 		insertEmployee("GT-1", alpha, "ACTIVO");
 		insertEmployee("GT-2", alpha, "ACTIVO");
 		insertEmployee("GT-3", alpha, "LICENCIA");
@@ -70,6 +74,7 @@ class RosterEntryRepositoryTest {
 		insertEmployee("GT-8", admin, "ACTIVO");
 		insertEmployee("GT-9", admin, "ACTIVO");
 		insertEmployee("GT-10", empty, TERMINATED);
+		insertEmployee("GT-13", unspecified, "ACTIVO");
 		insertEmployee("GT-11", null, "ACTIVO");
 		insertEmployee("GT-12", null, "ACTIVO");
 		jdbc.sql("UPDATE employee SET is_npd_lead = true WHERE code = 'GT-12'").update();
@@ -86,7 +91,7 @@ class RosterEntryRepositoryTest {
 
 	/**
 	 * One row per client with current collaborators, from the largest to the smallest and ties by name;
-	 * the client with only people on Baja is absent.
+	 * the client with only people on Baja and the inactive client are absent.
 	 */
 	@Test
 	void countsTheCollaboratorsOfEachClient() {

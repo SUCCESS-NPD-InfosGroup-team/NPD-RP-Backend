@@ -120,7 +120,7 @@ public class ResourceQueryService {
 	/**
 	 * How many current collaborators each client has, for the "Recursos por cliente" chart of the Tablero
 	 * (SCRUM-256). Baja is left out and Licencia counted; each count equals what Recursos lists when
-	 * filtered by that client without Baja.
+	 * filtered by that client without Baja. The imported «No especificado» client, inactive, is not a bar.
 	 *
 	 * @return one entry per client with collaborators, from the largest to the smallest, ties by name;
 	 * empty without collaborators

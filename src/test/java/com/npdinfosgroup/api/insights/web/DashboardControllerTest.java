@@ -52,9 +52,10 @@ class DashboardControllerTest {
 	}
 
 	/**
-	 * Two clients with collaborators (one internal) and one person on Baja: the JSON has both clients
-	 * with their counts and flags, and the cards grow by what the test adds, whatever else the database
-	 * has.
+	 * Two clients with collaborators (one internal), one person on Baja and one person of an inactive
+	 * client, like the imported «No especificado»: the JSON has both active clients with their counts and
+	 * flags, and the cards grow by what the test adds, whatever else the database has. The inactive client
+	 * is neither a bar nor a client of the card, but its person is an active resource.
 	 */
 	@Test
 	void summarisesTheClientsAndTheCards() {
@@ -68,6 +69,10 @@ class DashboardControllerTest {
 		insertEmployee("DC-2", positionId, portal, "LICENCIA");
 		insertEmployee("DC-3", positionId, portal, "BAJA");
 		insertEmployee("DC-4", positionId, admin, "ACTIVO");
+		long unspecified = insert("INSERT INTO client (name, active) VALUES ('DC No especificado', false) RETURNING id");
+		long none = insert("INSERT INTO project (client_id, name, active) VALUES (" + unspecified
+				+ ", 'DC Sin proyecto', false) RETURNING id");
+		insertEmployee("DC-5", positionId, none, "ACTIVO");
 
 		summary(ADMIN).expectStatus()
 			.isOk()
@@ -77,10 +82,11 @@ class DashboardControllerTest {
 			.jsonPath("$.clients[?(@.name == 'DC ACME')].internal").isEqualTo(List.of(false))
 			.jsonPath("$.clients[?(@.name == 'DC NPD')].resources").isEqualTo(List.of(1))
 			.jsonPath("$.clients[?(@.name == 'DC NPD')].internal").isEqualTo(List.of(true))
-			.jsonPath("$.indicators.internalClients[?(@ == 'DC NPD')]").isEqualTo(List.of("DC NPD"));
+			.jsonPath("$.indicators.internalClients[?(@ == 'DC NPD')]").isEqualTo(List.of("DC NPD"))
+			.jsonPath("$.clients[?(@.name == 'DC No especificado')]").isEmpty();
 		DashboardSummaryResponse after = read();
-		assertThat(after.indicators().activeResources()).isEqualTo(before.activeResources() + 3);
-		assertThat(after.indicators().withoutClientRole()).isEqualTo(before.withoutClientRole() + 3);
+		assertThat(after.indicators().activeResources()).isEqualTo(before.activeResources() + 4);
+		assertThat(after.indicators().withoutClientRole()).isEqualTo(before.withoutClientRole() + 4);
 		assertThat(after.indicators().clients()).isEqualTo(before.clients() + 2).isEqualTo(after.clients().size());
 		assertThat(after.indicators().activeProjects()).isEqualTo(before.activeProjects() + 2);
 		assertThat(after.indicators().withoutClientRolePercent()).isBetween(0, 100);

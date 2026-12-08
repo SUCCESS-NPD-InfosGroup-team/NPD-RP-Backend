@@ -22,7 +22,7 @@ states are frontend (SCRUM-257).
 
 | ID | Criterion | What the backend guarantees |
 |----|-----------|-----------------------------|
-| CA-01 | Chart by client | The number of collaborators of each client, with the client's id and name, from the largest to the smallest. Each collaborator counts once, on the client of their only project (P-01, RQ-14). Only collaborators with a project are in the chart; the internal client (NPD-Administración) is a bar like any other. |
+| CA-01 | Chart by client | The number of collaborators of each client, with the client's id and name, from the largest to the smallest. Each collaborator counts once, on the client of their only project (P-01, RQ-14). Only collaborators with a project are in the chart; the internal client (NPD-Administración) is a bar like any other. The imported «No especificado» client is not a bar. |
 | CA-02* | Only current resources | Collaborators on Baja are not counted. Collaborators on Licencia are counted. |
 | CA-03 | Chart matches the list | The count of a client is the number of collaborators Recursos lists when filtered by that client with the same rule (Baja excluded). |
 | CA-04 | Reflects latest data | The figures are calculated on each request from the current data: a change saved in Recursos or Proyectos shows on the next load. |
@@ -30,7 +30,7 @@ states are frontend (SCRUM-257).
 | CA-06 | Loading error | A failure answers with the usual error format (ProblemDetails), so the screen can show its error state and retry. |
 | CA-07 | Many clients, long names | Every client with collaborators is returned, with its full name; nothing is cut or grouped as "Otros" by the API. |
 | CA-08 | Only Operations administrators | Every other role gets 403, and a request without a session gets 401. |
-| CA-09 | Key indicators | The four cards of the mockup: **Recursos activos** (current collaborators, with the number of clients they are on), **Clientes** (clients with collaborators, with the number of active projects, with or without a team, and the internal clients), **Vencen en 30 días** (the contract, assignment and probation ends of «Arribos próximos» between today and the next 30 days, not vacation starts nor pending confirmations) and **Rol no especificado** (current collaborators without a role in the client, with their percentage of the total). |
+| CA-09 | Key indicators | The four cards of the mockup: **Recursos activos** (current collaborators, with the number of clients they are on), **Clientes** (clients with collaborators, «No especificado» excluded, with the number of active projects, with or without a team, and the internal clients), **Vencen en 30 días** (the contract, assignment and probation ends of «Arribos próximos» between today and the next 30 days, not vacation starts nor pending confirmations) and **Rol no especificado** (current collaborators without a role in the client, with their percentage of the total). |
 
 ## Scope
 
@@ -67,6 +67,12 @@ Agreed with the developer (04-12-2026):
   «Arribos próximos» (SCRUM-179) in the next 30 days. The list of the panel stays in SCRUM-260.
 - **The projects of the «Clientes» card** are every active project, with or without a team, like the
   «Proyectos» KPI of the projects page.
+
+Agreed with the frontend (SCRUM-257) on 07-12-2026:
+
+- **The imported «No especificado» client** (people imported without client or project, still to be
+  corrected) is not a bar and is not counted in «Clientes», so «Clientes» and the projects of the card
+  count the same real work. Its people still count in «Recursos activos» and «Rol no especificado».
 
 ## Open questions
 

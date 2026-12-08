@@ -45,7 +45,7 @@ DashboardController (insights/web) -> DashboardService (insights/service)
   "the client of a person": if `resource_v` changes, CA-03 can break without notice.
 - **B. JPQL over `RosterEntry` (`resource_v`), the view Recursos lists (chosen).** Same rows and same
   `clientId` as the Recursos filter by client, so CA-03 holds by construction. People on an inactive
-  project keep their client, as agreed.
+  project keep their client, as agreed, unless the client itself is inactive.
 - **C. Load the rows and count in Java.** Reads every person on each request for a number the database
   gives directly.
 
@@ -54,7 +54,7 @@ DashboardController (insights/web) -> DashboardService (insights/service)
 SELECT new com.npdinfosgroup.api.planner.persistence.query.ClientHeadcount(
            r.clientId, r.clientName, c.internal, count(r))
 FROM RosterEntry r JOIN Client c ON c.id = r.clientId
-WHERE r.clientId IS NOT NULL AND r.statusCode <> :terminatedStatus
+WHERE r.clientId IS NOT NULL AND r.statusCode <> :terminatedStatus AND c.active = true
 GROUP BY r.clientId, r.clientName, c.internal
 ORDER BY count(r) DESC, r.clientName ASC
 ```
@@ -62,6 +62,10 @@ ORDER BY count(r) DESC, r.clientName ASC
 - `resource_v` has no `is_internal` column, so the query joins `Client` on its id (an entity join, JPQL).
 - Ties are sorted by name so the order is stable between loads.
 - `terminatedStatus` is `ResourceRequestValidator.TERMINATED` ("BAJA"). Licencia is counted (CA-02).
+- `c.active = true` leaves out the imported «No especificado» client (migration V3), the only inactive
+  client: the application cannot deactivate clients. It is the same rule as the active clients of the
+  status bar (`ClientRepository.countByActiveTrue`). Its people are not a bar, but they still count in
+  «Recursos activos» and «Rol no especificado».
 
 ## Decision 3 — «Vencen en 30 días» counts only the ends
 
