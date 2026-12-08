@@ -56,8 +56,9 @@ public class HistoryEntry {
 	@Column(name = "feedback_source", length = 150)
 	private String feedbackSource;
 
-	@Column(name = "incident_type", length = 100)
-	private String incidentType;
+	@Enumerated(EnumType.STRING)
+	@Column(name = "incident_type", length = 20)
+	private IncidentType incidentType;
 
 	@Enumerated(EnumType.STRING)
 	@Column(name = "incident_severity", length = 10)

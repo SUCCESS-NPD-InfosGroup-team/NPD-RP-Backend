@@ -19,6 +19,7 @@ import com.npdinfosgroup.api.history.persistence.entity.EvaluationKind;
 import com.npdinfosgroup.api.history.persistence.entity.HistoryEntry;
 import com.npdinfosgroup.api.history.persistence.entity.HistoryEntryType;
 import com.npdinfosgroup.api.history.persistence.entity.IncidentSeverity;
+import com.npdinfosgroup.api.history.persistence.entity.IncidentType;
 import com.npdinfosgroup.api.history.persistence.query.TypeCount;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -100,7 +101,7 @@ class HistoryEntryRepositoryTest {
 		assertThat(saved.getType()).isEqualTo(HistoryEntryType.INCIDENT);
 		assertThat(saved.getEmployeeId()).isEqualTo(employeeId);
 		assertThat(saved.getTitle()).isEqualTo("Ausencia sin aviso");
-		assertThat(saved.getIncidentType()).isEqualTo("Asistencia");
+		assertThat(saved.getIncidentType()).isEqualTo(IncidentType.ATTENDANCE);
 		assertThat(saved.getIncidentSeverity()).isEqualTo(IncidentSeverity.MEDIUM);
 		assertThat(saved.getCreatedBy()).isEqualTo(HistoryEntryFixture.AUTHOR);
 		assertThat(saved.getCreatedAt()).isNotNull();

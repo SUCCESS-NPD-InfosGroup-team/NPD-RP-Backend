@@ -18,6 +18,7 @@ import com.npdinfosgroup.api.history.dto.response.RoleChangeDetail;
 import com.npdinfosgroup.api.history.dto.response.TimelineEntryResponse;
 import com.npdinfosgroup.api.history.persistence.entity.EvaluationKind;
 import com.npdinfosgroup.api.history.persistence.entity.IncidentSeverity;
+import com.npdinfosgroup.api.history.persistence.entity.IncidentType;
 import com.npdinfosgroup.api.planner.dto.response.IdName;
 import org.junit.jupiter.api.Test;
 
@@ -60,13 +61,13 @@ class TimelineMapperTest {
 		assertThat(card.roleChange()).isNull();
 	}
 
-	/** An incident: its free-text type and its severity. */
+	/** An incident: its type and its severity. */
 	@Test
 	void mapsAnIncident() {
 		TimelineEntryResponse card = mapper.toEntry(withId(43, incident(7, DAY, IncidentSeverity.HIGH)), TALENT_REVIEWS);
 
 		assertThat(card.title()).isEqualTo("Ausencia sin aviso");
-		assertThat(card.incident()).isEqualTo(new IncidentDetail("Asistencia", IncidentSeverity.HIGH));
+		assertThat(card.incident()).isEqualTo(new IncidentDetail(IncidentType.ATTENDANCE, IncidentSeverity.HIGH));
 		assertThat(card.evaluation()).isNull();
 		assertThat(card.roleChange()).isNull();
 	}
