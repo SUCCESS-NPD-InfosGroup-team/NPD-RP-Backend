@@ -4,7 +4,6 @@ import java.util.ArrayList;
 import java.util.List;
 
 import com.npdinfosgroup.api.history.dto.request.LogRecognitionCommand;
-import com.npdinfosgroup.api.shared.exception.FieldErrorCode;
 import com.npdinfosgroup.api.shared.exception.FieldProblem;
 import com.npdinfosgroup.api.shared.exception.ValidationException;
 import org.springframework.stereotype.Component;
@@ -39,28 +38,15 @@ public class RecognitionRequestValidator {
 	 * @throws ValidationException with every invalid field, when there is at least one
 	 */
 	public LogRecognitionCommand validate(LogRecognitionCommand command) {
-		String title = trim(command.title());
-		String description = trim(command.description());
+		String title = EntryTextRules.strip(command.title());
+		String description = EntryTextRules.strip(command.description());
 		List<FieldProblem> problems = new ArrayList<>();
-		check(TITLE, title, TITLE_MAX_LENGTH, problems);
-		check(DESCRIPTION, description, DESCRIPTION_MAX_LENGTH, problems);
+		EntryTextRules.checkText(TITLE, title, TITLE_MAX_LENGTH, problems);
+		EntryTextRules.checkText(DESCRIPTION, description, DESCRIPTION_MAX_LENGTH, problems);
 		if (!problems.isEmpty()) {
 			throw new ValidationException(MESSAGE_SCOPE, problems);
 		}
 		return new LogRecognitionCommand(command.employeeId(), title, description, command.actor());
-	}
-
-	private static String trim(String text) {
-		return text == null ? null : text.strip();
-	}
-
-	private static void check(String field, String value, int maxLength, List<FieldProblem> problems) {
-		if (value == null || value.isEmpty()) {
-			problems.add(FieldProblem.of(field, FieldErrorCode.REQUIRED));
-		}
-		else if (value.length() > maxLength) {
-			problems.add(FieldProblem.of(field, FieldErrorCode.TOO_LONG));
-		}
 	}
 
 }
