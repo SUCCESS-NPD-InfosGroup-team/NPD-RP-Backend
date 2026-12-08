@@ -6,6 +6,7 @@ import com.npdinfosgroup.api.history.persistence.entity.EvaluationKind;
 import com.npdinfosgroup.api.history.persistence.entity.HistoryEntry;
 import com.npdinfosgroup.api.history.persistence.entity.HistoryEntryType;
 import com.npdinfosgroup.api.history.persistence.entity.IncidentSeverity;
+import com.npdinfosgroup.api.history.persistence.entity.IncidentType;
 
 /**
  * Complete history entries of each type, not saved, as the logging stories will write them. Role changes
@@ -41,7 +42,7 @@ public final class HistoryEntryFixture {
 	public static HistoryEntry incident(long employeeId, LocalDate date, IncidentSeverity severity) {
 		HistoryEntry entry = entry(employeeId, HistoryEntryType.INCIDENT, date);
 		entry.setTitle("Ausencia sin aviso");
-		entry.setIncidentType("Asistencia");
+		entry.setIncidentType(IncidentType.ATTENDANCE);
 		entry.setIncidentSeverity(severity);
 		entry.setDescription("Se acordó avisar al líder ante cualquier ausencia.");
 		return entry;
