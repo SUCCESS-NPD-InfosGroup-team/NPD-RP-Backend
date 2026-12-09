@@ -64,9 +64,9 @@ GROUP BY r.situation
 - `resource_v.assignment_situation` is the same column Recursos shows and filters by, so the counts match
   it. Its `CASE` gives each person exactly one value: an NPD lead without a project is `LIDER_NPD`, never
   `SIN_PROYECTO`.
-- The situations are not a table. `ResourceQueryService` returns the four codes of
-  `ResourceSearchService.SITUATIONS` in a fixed order (ASIGNADO, PENDIENTE_CONFIRMACION, SIN_PROYECTO,
-  LIDER_NPD), with 0 for the missing ones, and the labels of `messages.properties`
+- The situations are not a table. `ResourceQueryService.SITUATIONS` lists the four codes the view
+  calculates (the same as the Recursos filter) in the chart order (ASIGNADO, PENDIENTE_CONFIRMACION,
+  SIN_PROYECTO, LIDER_NPD), and the service returns them with 0 for the missing ones, and the labels of `messages.properties`
   (`resource.situation.<code>`, they exist) with `LocaleContextHolder.getLocale()`, as Recursos does.
 
 **By role** (CA-01, CA-04):

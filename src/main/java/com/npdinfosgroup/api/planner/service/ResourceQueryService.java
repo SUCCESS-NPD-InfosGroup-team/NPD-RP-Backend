@@ -1,20 +1,29 @@
 package com.npdinfosgroup.api.planner.service;
 
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.stream.Collectors;
 
 import com.npdinfosgroup.api.history.service.AuditService;
+import com.npdinfosgroup.api.planner.dto.response.CategoryHeadcountResponse;
 import com.npdinfosgroup.api.planner.dto.response.ClientHeadcountResponse;
 import com.npdinfosgroup.api.planner.dto.response.IdName;
 import com.npdinfosgroup.api.planner.dto.response.ItemsResponse;
 import com.npdinfosgroup.api.planner.dto.response.ResourceResponse;
+import com.npdinfosgroup.api.planner.dto.response.RoleHeadcountResponse;
 import com.npdinfosgroup.api.planner.persistence.entity.Employee;
 import com.npdinfosgroup.api.planner.persistence.entity.ResourceSituation;
+import com.npdinfosgroup.api.planner.persistence.query.CodeHeadcount;
 import com.npdinfosgroup.api.planner.persistence.repository.EmployeeRepository;
 import com.npdinfosgroup.api.planner.persistence.repository.ResourceSituationRepository;
+import com.npdinfosgroup.api.planner.persistence.repository.ResourceStatusRepository;
 import com.npdinfosgroup.api.planner.persistence.repository.RosterEntryRepository;
 import com.npdinfosgroup.api.planner.service.mapper.ResourceMapper;
 import com.npdinfosgroup.api.planner.service.validator.ResourceRequestValidator;
 import com.npdinfosgroup.api.shared.exception.NotFoundException;
+import org.springframework.context.MessageSource;
+import org.springframework.context.i18n.LocaleContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -27,32 +36,44 @@ public class ResourceQueryService {
 	/** Name of the employee table in the audit log. */
 	static final String AUDIT_ENTITY = "employee";
 
+	/** The situations {@code resource_v} calculates, in the order of the «Recursos por situación» chart. */
+	static final List<String> SITUATIONS = List.of("ASIGNADO", "PENDIENTE_CONFIRMACION", "SIN_PROYECTO", "LIDER_NPD");
+
 	private final EmployeeRepository employees;
 
 	private final ResourceSituationRepository situations;
 
 	private final RosterEntryRepository roster;
 
+	private final ResourceStatusRepository statuses;
+
 	private final AuditService audit;
 
 	private final ResourceMapper mapper;
+
+	private final MessageSource messages;
 
 	/**
 	 * Creates the service.
 	 *
 	 * @param employees the stored resources
 	 * @param situations the situation calculated for each resource
-	 * @param roster the rows Recursos lists, for the counts per client
+	 * @param roster the rows Recursos lists, for the counts per client, situation and role
+	 * @param statuses the Estado catalog, for the counts per status
 	 * @param audit gives who changed the resource last
 	 * @param mapper builds the response
+	 * @param messages labels of the situations
 	 */
 	ResourceQueryService(EmployeeRepository employees, ResourceSituationRepository situations,
-			RosterEntryRepository roster, AuditService audit, ResourceMapper mapper) {
+			RosterEntryRepository roster, ResourceStatusRepository statuses, AuditService audit, ResourceMapper mapper,
+			MessageSource messages) {
 		this.employees = employees;
 		this.situations = situations;
 		this.roster = roster;
+		this.statuses = statuses;
 		this.audit = audit;
 		this.mapper = mapper;
+		this.messages = messages;
 	}
 
 	/**
@@ -131,6 +152,55 @@ public class ResourceQueryService {
 			.stream()
 			.map(row -> new ClientHeadcountResponse(row.clientId(), row.clientName(), row.internal(),
 					row.resources()))
+			.toList();
+	}
+
+	/**
+	 * How many records each Estado has, for the «Recursos por estado» chart of the Tablero (SCRUM-258).
+	 * Every record counts, Baja included, and every status of the catalog is returned, 0 included.
+	 *
+	 * @return one entry per status, in the catalog order (Activo, Licencia, Baja), with its catalog name
+	 */
+	@Transactional(readOnly = true)
+	public List<CategoryHeadcountResponse> statusHeadcounts() {
+		return statuses.headcounts()
+			.stream()
+			.map(row -> new CategoryHeadcountResponse(row.code(), row.name(), row.resources()))
+			.toList();
+	}
+
+	/**
+	 * How many current collaborators each situation has, for the «Recursos por situación» chart of the
+	 * Tablero (SCRUM-258). Baja is left out and Licencia counted, so the four add up to
+	 * {@link #countCurrent()}.
+	 *
+	 * @return the four situations in their chart order, each with its label and 0 when nobody is there
+	 */
+	@Transactional(readOnly = true)
+	public List<CategoryHeadcountResponse> situationHeadcounts() {
+		Map<String, Long> counts = roster.countBySituation(ResourceRequestValidator.TERMINATED)
+			.stream()
+			.collect(Collectors.toMap(CodeHeadcount::code, CodeHeadcount::resources));
+		Locale locale = LocaleContextHolder.getLocale();
+		return SITUATIONS.stream()
+			.map(code -> new CategoryHeadcountResponse(code,
+					messages.getMessage("resource.situation." + code, null, code, locale), counts.getOrDefault(code, 0L)))
+			.toList();
+	}
+
+	/**
+	 * How many current collaborators each role in the client has, for the «Recursos por rol» chart of the
+	 * Tablero (SCRUM-258). People without a role are {@link #countCurrentWithoutClientRole()}, so the roles
+	 * plus it add up to {@link #countCurrent()}.
+	 *
+	 * @return one entry per role with collaborators, from the largest to the smallest, ties by name; empty
+	 * without collaborators with a role
+	 */
+	@Transactional(readOnly = true)
+	public List<RoleHeadcountResponse> roleHeadcounts() {
+		return roster.countByClientRole(ResourceRequestValidator.TERMINATED)
+			.stream()
+			.map(row -> new RoleHeadcountResponse(row.roleId(), row.roleName(), row.resources()))
 			.toList();
 	}
 
