@@ -36,15 +36,15 @@ class DashboardController {
 	}
 
 	/**
-	 * The charts by client, status, situation and role and the four cards of the Tablero, calculated from
-	 * the current data on each request.
+	 * The charts by client, status, situation and role, the four cards and the «Vencimientos próximos»
+	 * panel of the Tablero, calculated from the current data on each request.
 	 *
 	 * @return 200 with the cards and the charts; also 200 without collaborators, with every number in 0
 	 */
 	@GetMapping(path = "/summary", version = "v1")
 	@Operation(summary = "Resumen del Tablero", description = """
-			Gráficos por cliente, estado, situación y rol y las cuatro tarjetas del Tablero (HE-07 HU-01 y \
-			HU-02). Sin parámetros: \
+			Gráficos por cliente, estado, situación y rol, las cuatro tarjetas y el panel «Vencimientos \
+			próximos» del Tablero (HE-07 HU-01, HU-02 y HU-03). Sin parámetros: \
 			resume toda la base, sin filtros. Solo Operations administrator, solo lectura.
 
 			- `clients`: cada cliente con colaboradores, de mayor a menor y, si empatan, por nombre. Cada \
@@ -57,7 +57,8 @@ class DashboardController {
 			proyecto. `clients` es el número de clientes del gráfico, `activeProjects` los proyectos \
 			activos con o sin equipo e `internalClients` los clientes internos del gráfico.
 			- `indicators.dueIn30Days`: fines de contrato, de asignación y de periodo de prueba entre hoy y \
-			hoy + 30 días. No cuenta inicios de vacaciones ni pendientes de confirmación.
+			hoy + 30 días. No cuenta inicios de vacaciones ni pendientes de confirmación. Es el número de \
+			filas de `upcomingEnds`.
 			- `indicators.withoutClientRole`: los que no están de Baja y no tienen rol en el cliente; \
 			`withoutClientRolePercent` es su porcentaje sobre `activeResources`, entero y redondeado.
 			- `statuses`: todos los estados del catálogo en su orden (Activo, Licencia, Baja), con 0 si no \
@@ -68,7 +69,11 @@ class DashboardController {
 			- `roles`: cada rol en el cliente con colaboradores, de mayor a menor y, si empatan, por nombre, \
 			sin Baja y sin agrupar en «Otros». Los que no tienen rol son `indicators.withoutClientRole` (la \
 			barra «No especificado»); sumados a los roles dan `activeResources`.
-			- Sin colaboradores responde 200 con `clients` y `roles` vacíos y todos los números en 0.
+			- `upcomingEnds`: esos fines, todos y sin paginar, por fecha. Cada fila es la misma de «Arribos \
+			próximos» (mismo id y campos); un fin de contrato es una fila por proyecto, con su equipo sin \
+			Baja en `resourceCount`. Los de Baja no dan filas.
+			- Sin colaboradores responde 200 con `clients`, `roles` y `upcomingEnds` vacíos y todos los \
+			números en 0.
 			- Se calcula en cada petición; las fechas usan la zona America/Bogota.""")
 	@ApiResponse(responseCode = "200", description = "Las tarjetas y los gráficos")
 	@ApiResponse(responseCode = "401", description = "Sin token o token inválido (`UNAUTHORIZED`)",

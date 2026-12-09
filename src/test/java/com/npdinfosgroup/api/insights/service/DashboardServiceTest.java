@@ -13,7 +13,10 @@ import com.npdinfosgroup.api.insights.dto.DashboardSummaryResponse;
 import com.npdinfosgroup.api.insights.dto.RoleResources;
 import com.npdinfosgroup.api.planner.dto.response.CategoryHeadcountResponse;
 import com.npdinfosgroup.api.planner.dto.response.ClientHeadcountResponse;
+import com.npdinfosgroup.api.planner.dto.request.UpcomingEventType;
+import com.npdinfosgroup.api.planner.dto.response.EventNoticeResponse;
 import com.npdinfosgroup.api.planner.dto.response.RoleHeadcountResponse;
+import com.npdinfosgroup.api.planner.dto.response.UpcomingEventResponse;
 import com.npdinfosgroup.api.planner.service.ProjectQueryService;
 import com.npdinfosgroup.api.planner.service.ResourceQueryService;
 import com.npdinfosgroup.api.planner.service.UpcomingEventQueryService;
@@ -22,7 +25,7 @@ import org.junit.jupiter.api.Test;
 /**
  * The figures of the Tablero (SCRUM-256, SCRUM-258) without a database, with the planner counts mocked:
  * the cards, the internal clients, the rounding of the percentage, the charts by status, situation and
- * role, and the answer without collaborators.
+ * role, the upcoming ends with the card that counts them, and the answer without collaborators.
  */
 class DashboardServiceTest {
 
@@ -43,12 +46,14 @@ class DashboardServiceTest {
 		when(resources.countCurrent()).thenReturn(161L);
 		when(resources.countCurrentWithoutClientRole()).thenReturn(46L);
 		when(projects.countActive()).thenReturn(30L);
-		when(events.countEndsWithin30Days()).thenReturn(5L);
+		when(events.endsWithin30Days()).thenReturn(List.of(end("PROBATION_END-41", 11), end("CONTRACT_END-22", 24)));
 
 		DashboardSummaryResponse summary = service.summary();
 
 		assertThat(summary.indicators())
-			.isEqualTo(new DashboardIndicators(161, 3, 30, List.of("NPD-ADMINISTRACION"), 5, 46, 29));
+			.isEqualTo(new DashboardIndicators(161, 3, 30, List.of("NPD-ADMINISTRACION"), 2, 46, 29));
+		assertThat(summary.upcomingEnds()).extracting(UpcomingEventResponse::id)
+			.containsExactly("PROBATION_END-41", "CONTRACT_END-22");
 		assertThat(summary.clients()).containsExactly(new ClientResources(4, "BLADEX", false, 24),
 				new ClientResources(1, "NPD-ADMINISTRACION", true, 9), new ClientResources(7, "TIGO", false, 9));
 	}
@@ -63,6 +68,7 @@ class DashboardServiceTest {
 		assertThat(summary.indicators()).isEqualTo(new DashboardIndicators(0, 0, 0, List.of(), 0, 0, 0));
 		assertThat(summary.clients()).isEmpty();
 		assertThat(summary.roles()).isEmpty();
+		assertThat(summary.upcomingEnds()).isEmpty();
 	}
 
 	/** The bars by status, situation and role keep what planner gives: code, label, count and order. */
@@ -92,6 +98,11 @@ class DashboardServiceTest {
 		assertThat(DashboardService.percentOf(1, 3)).isEqualTo(33);
 		assertThat(DashboardService.percentOf(5, 5)).isEqualTo(100);
 		assertThat(DashboardService.percentOf(0, 0)).isZero();
+	}
+
+	private static UpcomingEventResponse end(String id, long daysRemaining) {
+		return new UpcomingEventResponse(id, UpcomingEventType.valueOf(id.substring(0, id.indexOf('-'))), null,
+				daysRemaining, null, 1, null, null, null, EventNoticeResponse.none());
 	}
 
 }

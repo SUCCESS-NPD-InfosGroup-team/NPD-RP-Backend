@@ -8,6 +8,7 @@ import com.npdinfosgroup.api.insights.dto.DashboardIndicators;
 import com.npdinfosgroup.api.insights.dto.DashboardSummaryResponse;
 import com.npdinfosgroup.api.insights.dto.RoleResources;
 import com.npdinfosgroup.api.planner.dto.response.CategoryHeadcountResponse;
+import com.npdinfosgroup.api.planner.dto.response.UpcomingEventResponse;
 import com.npdinfosgroup.api.planner.service.ProjectQueryService;
 import com.npdinfosgroup.api.planner.service.ResourceQueryService;
 import com.npdinfosgroup.api.planner.service.UpcomingEventQueryService;
@@ -16,7 +17,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 /**
  * The figures of the Tablero: the "Recursos por cliente" chart and its four cards (SCRUM-256), and the
- * charts by status, situation and role (SCRUM-258). The data
+ * charts by status, situation and role (SCRUM-258), and the «Vencimientos próximos» panel (SCRUM-260). The data
  * belongs to {@code planner}, so every count comes from its services, never from its repositories.
  */
 @Service
@@ -33,7 +34,7 @@ public class DashboardService {
 	 *
 	 * @param resources the counts of collaborators, in total and per client, status, situation and role
 	 * @param projects the count of active projects
-	 * @param events the count of the ends due in the next 30 days
+	 * @param events the ends due in the next 30 days
 	 */
 	DashboardService(ResourceQueryService resources, ProjectQueryService projects, UpcomingEventQueryService events) {
 		this.resources = resources;
@@ -46,7 +47,8 @@ public class DashboardService {
 	 * transaction, so every figure comes from the same snapshot.
 	 *
 	 * @return the indicators, the clients with collaborators, and the counts per status, situation and
-	 * role; without collaborators, no clients nor roles and every number in 0 (CA-05)
+	 * role, and the ends due in the next 30 days, whose number is the «Vencen en 30 días» card; without
+	 * collaborators, no clients, roles nor ends and every number in 0 (CA-05)
 	 */
 	@Transactional(readOnly = true)
 	public DashboardSummaryResponse summary() {
@@ -60,15 +62,16 @@ public class DashboardService {
 			.toList();
 		long activeResources = resources.countCurrent();
 		long withoutClientRole = resources.countCurrentWithoutClientRole();
+		List<UpcomingEventResponse> upcomingEnds = events.endsWithin30Days();
 		DashboardIndicators indicators = new DashboardIndicators(activeResources, clients.size(), projects.countActive(),
-				internalClients, events.countEndsWithin30Days(), withoutClientRole,
+				internalClients, upcomingEnds.size(), withoutClientRole,
 				percentOf(withoutClientRole, activeResources));
 		List<RoleResources> roles = resources.roleHeadcounts()
 			.stream()
 			.map(role -> new RoleResources(role.id(), role.name(), role.resources()))
 			.toList();
 		return new DashboardSummaryResponse(indicators, clients, categories(resources.statusHeadcounts()),
-				categories(resources.situationHeadcounts()), roles);
+				categories(resources.situationHeadcounts()), roles, upcomingEnds);
 	}
 
 	/**

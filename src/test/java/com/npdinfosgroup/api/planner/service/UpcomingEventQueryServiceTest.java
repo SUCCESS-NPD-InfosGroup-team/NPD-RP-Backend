@@ -2,6 +2,7 @@ package com.npdinfosgroup.api.planner.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.tuple;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.Mockito.mock;
@@ -149,17 +150,31 @@ class UpcomingEventQueryServiceTest {
 	}
 
 	/**
-	 * The «Vencen en 30 días» card of the Tablero (SCRUM-256): one count, nothing read. Which events it
-	 * keeps is tested against the view in {@code UpcomingEventSpecificationsTest}.
+	 * The «Vencimientos próximos» panel of the Tablero (SCRUM-260): every end by date, without a limit nor
+	 * a count, mapped like the list. Which events it keeps is tested against the view in
+	 * {@code UpcomingEventSpecificationsTest}.
 	 */
 	@Test
 	@SuppressWarnings("unchecked")
-	void countsTheEndsOfTheNextThirtyDays() {
-		when(events.count(any(Specification.class))).thenReturn(5L);
+	void listsEveryEndOfTheNextThirtyDays() {
+		UpcomingEvent probation = event("PROBATION_END-2", "PROBATION_END", TODAY.plusDays(11), 2L);
+		UpcomingEvent contract = event("CONTRACT_END-9", "CONTRACT_END", TODAY.plusDays(24), null);
+		SpecificationFluentQuery<UpcomingEvent> query = mock();
+		when(query.sortBy(any(Sort.class))).thenReturn(query);
+		when(query.all()).thenReturn(List.of(probation, contract));
+		when(events.findBy(any(Specification.class), any(Function.class)))
+			.thenAnswer(call -> call.<Function<SpecificationFluentQuery<UpcomingEvent>, ?>>getArgument(1).apply(query));
 
-		assertThat(service.countEndsWithin30Days()).isEqualTo(5);
-		verify(events).count(any(Specification.class));
-		verify(events, never()).findAll(any(Specification.class), any(Pageable.class));
+		List<UpcomingEventResponse> ends = service.endsWithin30Days();
+
+		assertThat(ends).extracting(UpcomingEventResponse::id, UpcomingEventResponse::type,
+				UpcomingEventResponse::daysRemaining)
+			.containsExactly(tuple("PROBATION_END-2", UpcomingEventType.PROBATION_END, 11L),
+					tuple("CONTRACT_END-9", UpcomingEventType.CONTRACT_END, 24L));
+		assertThat(ends.get(1).resource()).isNull();
+		verify(query).sortBy(Sort.by("date", "id"));
+		verify(query, never()).limit(anyInt());
+		verify(events, never()).count(any(Specification.class));
 	}
 
 	/** The ends are the contract, assignment and probation ends; vacation starts are not ends. */
