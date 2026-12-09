@@ -5,8 +5,8 @@ How: [design.md](design.md).
 
 | # | Branch | Depends on | Estimate | Status |
 |---|--------|------------|----------|--------|
-| 0 | `docs/SCRUM-258-composition-metrics-spec` | — | 265 lines | In review |
-| 1 | `feature/SCRUM-258-composition-counts` | PR 0 | ~300 lines | Pending |
+| 0 | `docs/SCRUM-258-composition-metrics-spec` | — | 265 lines | Merged ([#198](https://github.com/SUCCESS-NPD-InfosGroup-team/NPD-RP-Backend/pull/198)) |
+| 1 | `feature/SCRUM-258-composition-counts` | PR 0 | 355 lines | In review |
 | 2 | `feature/SCRUM-258-dashboard-composition` | PR 1 | ~200 lines | Pending |
 
 The frontend (SCRUM-259) works against the contract of `design.md` until PR 2 is merged.
