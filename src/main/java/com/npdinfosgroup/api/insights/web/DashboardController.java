@@ -36,14 +36,15 @@ class DashboardController {
 	}
 
 	/**
-	 * The "Recursos por cliente" chart and the four cards of the Tablero, calculated from the current
-	 * data on each request.
+	 * The charts by client, status, situation and role and the four cards of the Tablero, calculated from
+	 * the current data on each request.
 	 *
-	 * @return 200 with the cards and the clients; also 200 without collaborators, with every number in 0
+	 * @return 200 with the cards and the charts; also 200 without collaborators, with every number in 0
 	 */
 	@GetMapping(path = "/summary", version = "v1")
 	@Operation(summary = "Resumen del Tablero", description = """
-			Gráfico «Recursos por cliente» y las cuatro tarjetas del Tablero (HE-07 HU-01). Sin parámetros: \
+			Gráficos por cliente, estado, situación y rol y las cuatro tarjetas del Tablero (HE-07 HU-01 y \
+			HU-02). Sin parámetros: \
 			resume toda la base, sin filtros. Solo Operations administrator, solo lectura.
 
 			- `clients`: cada cliente con colaboradores, de mayor a menor y, si empatan, por nombre. Cada \
@@ -59,9 +60,17 @@ class DashboardController {
 			hoy + 30 días. No cuenta inicios de vacaciones ni pendientes de confirmación.
 			- `indicators.withoutClientRole`: los que no están de Baja y no tienen rol en el cliente; \
 			`withoutClientRolePercent` es su porcentaje sobre `activeResources`, entero y redondeado.
-			- Sin colaboradores responde 200 con `clients` vacío y todos los números en 0.
+			- `statuses`: todos los estados del catálogo en su orden (Activo, Licencia, Baja), con 0 si no \
+			hay nadie. Cuenta todos los registros, Baja incluida.
+			- `situations`: siempre las cuatro situaciones en orden (Asignado, Pendiente de confirmación, \
+			Sin proyecto, Líder NPD), con 0 si no hay nadie. Sin Baja; suman `activeResources`. Un líder NPD \
+			sin proyecto es Líder NPD, no Sin proyecto, como en Recursos.
+			- `roles`: cada rol en el cliente con colaboradores, de mayor a menor y, si empatan, por nombre, \
+			sin Baja y sin agrupar en «Otros». Los que no tienen rol son `indicators.withoutClientRole` (la \
+			barra «No especificado»); sumados a los roles dan `activeResources`.
+			- Sin colaboradores responde 200 con `clients` y `roles` vacíos y todos los números en 0.
 			- Se calcula en cada petición; las fechas usan la zona America/Bogota.""")
-	@ApiResponse(responseCode = "200", description = "Las tarjetas y el gráfico")
+	@ApiResponse(responseCode = "200", description = "Las tarjetas y los gráficos")
 	@ApiResponse(responseCode = "401", description = "Sin token o token inválido (`UNAUTHORIZED`)",
 			content = @Content(mediaType = PROBLEM_JSON, schema = @Schema(implementation = ProblemDetail.class)))
 	@ApiResponse(responseCode = "403", description = "El rol no es Operations administrator (`FORBIDDEN`)",

@@ -6,18 +6,23 @@ import static org.mockito.Mockito.when;
 
 import java.util.List;
 
+import com.npdinfosgroup.api.insights.dto.CategoryResources;
 import com.npdinfosgroup.api.insights.dto.ClientResources;
 import com.npdinfosgroup.api.insights.dto.DashboardIndicators;
 import com.npdinfosgroup.api.insights.dto.DashboardSummaryResponse;
+import com.npdinfosgroup.api.insights.dto.RoleResources;
+import com.npdinfosgroup.api.planner.dto.response.CategoryHeadcountResponse;
 import com.npdinfosgroup.api.planner.dto.response.ClientHeadcountResponse;
+import com.npdinfosgroup.api.planner.dto.response.RoleHeadcountResponse;
 import com.npdinfosgroup.api.planner.service.ProjectQueryService;
 import com.npdinfosgroup.api.planner.service.ResourceQueryService;
 import com.npdinfosgroup.api.planner.service.UpcomingEventQueryService;
 import org.junit.jupiter.api.Test;
 
 /**
- * The figures of the Tablero (SCRUM-256) without a database, with the planner counts mocked: the cards,
- * the internal clients, the rounding of the percentage and the answer without collaborators.
+ * The figures of the Tablero (SCRUM-256, SCRUM-258) without a database, with the planner counts mocked:
+ * the cards, the internal clients, the rounding of the percentage, the charts by status, situation and
+ * role, and the answer without collaborators.
  */
 class DashboardServiceTest {
 
@@ -57,6 +62,26 @@ class DashboardServiceTest {
 
 		assertThat(summary.indicators()).isEqualTo(new DashboardIndicators(0, 0, 0, List.of(), 0, 0, 0));
 		assertThat(summary.clients()).isEmpty();
+		assertThat(summary.roles()).isEmpty();
+	}
+
+	/** The bars by status, situation and role keep what planner gives: code, label, count and order. */
+	@Test
+	void buildsTheChartsByStatusSituationAndRole() {
+		when(resources.statusHeadcounts()).thenReturn(List.of(new CategoryHeadcountResponse("ACTIVO", "Activo", 160),
+				new CategoryHeadcountResponse("BAJA", "Baja", 1)));
+		when(resources.situationHeadcounts())
+			.thenReturn(List.of(new CategoryHeadcountResponse("LIDER_NPD", "Líder NPD", 1)));
+		when(resources.roleHeadcounts()).thenReturn(List.of(new RoleHeadcountResponse(3, "QA Funcional", 72),
+				new RoleHeadcountResponse(5, "QA Automatizador", 20)));
+
+		DashboardSummaryResponse summary = service.summary();
+
+		assertThat(summary.statuses()).containsExactly(new CategoryResources("ACTIVO", "Activo", 160),
+				new CategoryResources("BAJA", "Baja", 1));
+		assertThat(summary.situations()).containsExactly(new CategoryResources("LIDER_NPD", "Líder NPD", 1));
+		assertThat(summary.roles()).containsExactly(new RoleResources(3, "QA Funcional", 72),
+				new RoleResources(5, "QA Automatizador", 20));
 	}
 
 	/** The percentage is a whole number, rounded half up. */

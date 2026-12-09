@@ -4,7 +4,10 @@ import java.util.List;
 
 import io.swagger.v3.oas.annotations.media.Schema;
 
-@Schema(description = "Resumen del Tablero: las tarjetas y el gráfico «Recursos por cliente»")
+@Schema(description = "Resumen del Tablero: las tarjetas y los gráficos por cliente, estado, situación y rol")
 public record DashboardSummaryResponse(DashboardIndicators indicators,
-		@Schema(description = "Clientes con colaboradores, de mayor a menor y, si empatan, por nombre; vacío sin colaboradores") List<ClientResources> clients) {
+		@Schema(description = "Clientes con colaboradores, de mayor a menor y, si empatan, por nombre; vacío sin colaboradores") List<ClientResources> clients,
+		@Schema(description = "Todos los estados del catálogo en su orden (Activo, Licencia, Baja), con 0 si no hay nadie; cuenta todos los registros, Baja incluida") List<CategoryResources> statuses,
+		@Schema(description = "Las cuatro situaciones en orden (Asignado, Pendiente de confirmación, Sin proyecto, Líder NPD), con 0 si no hay nadie; sin contar Baja") List<CategoryResources> situations,
+		@Schema(description = "Roles en el cliente con colaboradores, de mayor a menor y, si empatan, por nombre; sin contar Baja. Los que no tienen rol son `indicators.withoutClientRole`") List<RoleResources> roles) {
 }
