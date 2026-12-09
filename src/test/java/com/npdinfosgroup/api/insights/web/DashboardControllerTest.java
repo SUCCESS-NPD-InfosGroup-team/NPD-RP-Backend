@@ -8,8 +8,10 @@ import java.util.List;
 
 import com.npdinfosgroup.api.TestSecurityConfiguration;
 import com.npdinfosgroup.api.TestcontainersConfiguration;
+import com.npdinfosgroup.api.insights.dto.CategoryResources;
 import com.npdinfosgroup.api.insights.dto.DashboardIndicators;
 import com.npdinfosgroup.api.insights.dto.DashboardSummaryResponse;
+import com.npdinfosgroup.api.insights.dto.RoleResources;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -24,8 +26,8 @@ import org.springframework.test.web.servlet.client.RestTestClient;
 /**
  * The Tablero summary through the API (SCRUM-256), end to end: the JSON the frontend reads and who can
  * read it. The counting rules are tested in {@code RosterEntryRepositoryTest},
- * {@code CurrentResourceCountTest}, {@code UpcomingEventSpecificationsTest} and
- * {@code DashboardServiceTest}.
+ * {@code CurrentResourceCountTest}, {@code CompositionCountTest}, {@code UpcomingEventSpecificationsTest}
+ * and {@code DashboardServiceTest}.
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @AutoConfigureRestTestClient
@@ -48,6 +50,7 @@ class DashboardControllerTest {
 		jdbc.sql("DELETE FROM employee WHERE code LIKE 'DC-%'").update();
 		jdbc.sql("DELETE FROM project WHERE name LIKE 'DC %'").update();
 		jdbc.sql("DELETE FROM client WHERE name LIKE 'DC %'").update();
+		jdbc.sql("DELETE FROM client_role WHERE name LIKE 'DC %'").update();
 		jdbc.sql("DELETE FROM job_position WHERE name LIKE 'DC %'").update();
 	}
 
@@ -92,6 +95,44 @@ class DashboardControllerTest {
 		assertThat(after.indicators().withoutClientRolePercent()).isBetween(0, 100);
 	}
 
+	/**
+	 * SCRUM-258: one active person with a role on a project, one on Baja with the same role and an NPD lead
+	 * without a project nor role. The statuses count the Baja, the situations and roles do not, the lead is
+	 * Líder NPD, and the totals agree with «Recursos activos», whatever else the database has.
+	 */
+	@Test
+	void summarisesTheStatusSituationAndRoleCharts() {
+		DashboardSummaryResponse before = read();
+		long positionId = insert("INSERT INTO job_position (name) VALUES ('DC Analista') RETURNING id");
+		long acme = insert("INSERT INTO client (name) VALUES ('DC ACME') RETURNING id");
+		long portal = insert("INSERT INTO project (client_id, name) VALUES (" + acme + ", 'DC Portal') RETURNING id");
+		long tester = insert("INSERT INTO client_role (name) VALUES ('DC Tester') RETURNING id");
+		insertEmployee("DC-1", positionId, portal, "ACTIVO");
+		insertEmployee("DC-2", positionId, portal, "BAJA");
+		insertEmployee("DC-3", positionId, null, "ACTIVO");
+		jdbc.sql("UPDATE employee SET client_role_id = :role WHERE code IN ('DC-1', 'DC-2')").param("role", tester)
+			.update();
+		jdbc.sql("UPDATE employee SET is_npd_lead = true WHERE code = 'DC-3'").update();
+
+		summary(ADMIN).expectStatus()
+			.isOk()
+			.expectBody()
+			.jsonPath("$.situations[*].code")
+			.isEqualTo(List.of("ASIGNADO", "PENDIENTE_CONFIRMACION", "SIN_PROYECTO", "LIDER_NPD"))
+			.jsonPath("$.situations[3].label").isEqualTo("Líder NPD")
+			.jsonPath("$.roles[?(@.name == 'DC Tester')].id").isEqualTo(List.of((int) tester))
+			.jsonPath("$.roles[?(@.name == 'DC Tester')].resources").isEqualTo(List.of(1));
+		DashboardSummaryResponse after = read();
+		assertThat(countOf(after.statuses(), "ACTIVO")).isEqualTo(countOf(before.statuses(), "ACTIVO") + 2);
+		assertThat(countOf(after.statuses(), "BAJA")).isEqualTo(countOf(before.statuses(), "BAJA") + 1);
+		assertThat(countOf(after.situations(), "ASIGNADO")).isEqualTo(countOf(before.situations(), "ASIGNADO") + 1);
+		assertThat(countOf(after.situations(), "LIDER_NPD")).isEqualTo(countOf(before.situations(), "LIDER_NPD") + 1);
+		long activeResources = after.indicators().activeResources();
+		assertThat(after.situations().stream().mapToLong(CategoryResources::resources).sum()).isEqualTo(activeResources);
+		assertThat(after.roles().stream().mapToLong(RoleResources::resources).sum()
+				+ after.indicators().withoutClientRole()).isEqualTo(activeResources);
+	}
+
 	/** CA-08: every other role gets 403. */
 	@ParameterizedTest
 	@ValueSource(strings = { "npd-leader", "customer-success", "guest" })
@@ -109,6 +150,10 @@ class DashboardControllerTest {
 	private DashboardSummaryResponse read() {
 		return summary(ADMIN).expectStatus().isOk().expectBody(DashboardSummaryResponse.class).returnResult()
 			.getResponseBody();
+	}
+
+	private static long countOf(List<CategoryResources> bars, String code) {
+		return bars.stream().filter(bar -> bar.code().equals(code)).mapToLong(CategoryResources::resources).sum();
 	}
 
 	private RestTestClient.ResponseSpec summary(String token) {
