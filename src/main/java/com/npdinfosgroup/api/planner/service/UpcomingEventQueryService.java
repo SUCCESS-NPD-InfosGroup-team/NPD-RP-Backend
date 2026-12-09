@@ -57,7 +57,7 @@ public class UpcomingEventQueryService {
 	/** Events the strip of Recursos shows. */
 	static final int NEAREST = 4;
 
-	/** The ends of the «Vencen en 30 días» card of the Tablero: no vacation starts. */
+	/** The ends of the «Vencimientos próximos» panel of the Tablero: no vacation starts. */
 	static final Set<UpcomingEventType> END_TYPES = EnumSet.of(UpcomingEventType.CONTRACT_END,
 			UpcomingEventType.ASSIGNMENT_END, UpcomingEventType.PROBATION_END);
 
@@ -134,17 +134,22 @@ public class UpcomingEventQueryService {
 	}
 
 	/**
-	 * How many contract, assignment and probation ends are due between today and the next 30 days, for
-	 * the «Vencen en 30 días» card of the Tablero (SCRUM-256). Unlike the strip total, it leaves out the
-	 * vacation starts and the pending confirmations, which have already ended.
+	 * The contract, assignment and probation ends due between today and the next 30 days, for the
+	 * «Vencimientos próximos» panel of the Tablero (SCRUM-260); their number is the «Vencen en 30 días»
+	 * card (SCRUM-256). Unlike the strip, it leaves out the vacation starts and the pending confirmations,
+	 * which have already ended. Every end of the window is returned: one per current person and type plus
+	 * one per active project at most.
 	 *
-	 * @return the number of ends
+	 * @return the ends by date, each row as in the upcoming events list; empty without ends
 	 */
 	@Transactional(readOnly = true)
-	public long countEndsWithin30Days() {
+	public List<UpcomingEventResponse> endsWithin30Days() {
 		LocalDate today = LocalDate.now(clock);
-		return events.count(UpcomingEventSpecifications.upcoming(today, today.plusDays(SUMMARY_WINDOW_DAYS))
-			.and(UpcomingEventSpecifications.ofKinds(END_TYPES)));
+		List<UpcomingEvent> ends = events.findBy(
+				UpcomingEventSpecifications.upcoming(today, today.plusDays(SUMMARY_WINDOW_DAYS))
+					.and(UpcomingEventSpecifications.ofKinds(END_TYPES)),
+				query -> query.sortBy(LIST_ORDER).all());
+		return ends.stream().map(event -> toResponse(event, today)).toList();
 	}
 
 	/**

@@ -5,8 +5,8 @@ How: [design.md](design.md).
 
 | # | Branch | Depends on | Estimate | Status |
 |---|--------|------------|----------|--------|
-| 0 | `docs/SCRUM-260-upcoming-ends-spec` | — | 235 lines | In review |
-| 1 | `feature/SCRUM-260-upcoming-ends` | PR 0 | ~200 lines | Pending |
+| 0 | `docs/SCRUM-260-upcoming-ends-spec` | — | 235 lines | Merged ([#201](https://github.com/SUCCESS-NPD-InfosGroup-team/NPD-RP-Backend/pull/201)) |
+| 1 | `feature/SCRUM-260-upcoming-ends` | PR 0 | 148 lines | In review |
 
 The frontend (SCRUM-261) works against the contract of `design.md` until PR 1 is merged.
 

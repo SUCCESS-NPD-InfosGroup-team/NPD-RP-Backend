@@ -4,6 +4,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.http.HttpHeaders.AUTHORIZATION;
 
 import java.sql.Types;
+import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.List;
 
 import com.npdinfosgroup.api.TestSecurityConfiguration;
@@ -12,6 +14,8 @@ import com.npdinfosgroup.api.insights.dto.CategoryResources;
 import com.npdinfosgroup.api.insights.dto.DashboardIndicators;
 import com.npdinfosgroup.api.insights.dto.DashboardSummaryResponse;
 import com.npdinfosgroup.api.insights.dto.RoleResources;
+import com.npdinfosgroup.api.planner.dto.request.UpcomingEventType;
+import com.npdinfosgroup.api.planner.dto.response.UpcomingEventResponse;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -131,6 +135,43 @@ class DashboardControllerTest {
 		assertThat(after.situations().stream().mapToLong(CategoryResources::resources).sum()).isEqualTo(activeResources);
 		assertThat(after.roles().stream().mapToLong(RoleResources::resources).sum()
 				+ after.indicators().withoutClientRole()).isEqualTo(activeResources);
+	}
+
+	/**
+	 * SCRUM-260: an active person and a person on Baja, both hired 80 days ago and on probation, so their
+	 * probation ends in 10 days. Only the active one is a row, with the fields of «Arribos próximos»; no
+	 * row is a vacation start or a pending confirmation, and the card is the number of rows.
+	 */
+	@Test
+	void listsTheUpcomingEnds() {
+		LocalDate today = LocalDate.now(ZoneId.of("America/Bogota"));
+		long positionId = insert("INSERT INTO job_position (name) VALUES ('DC Analista') RETURNING id");
+		long acme = insert("INSERT INTO client (name) VALUES ('DC ACME') RETURNING id");
+		long portal = insert("INSERT INTO project (client_id, name) VALUES (" + acme + ", 'DC Portal') RETURNING id");
+		insertEmployee("DC-1", positionId, portal, "ACTIVO");
+		insertEmployee("DC-2", positionId, portal, "BAJA");
+		jdbc.sql("""
+				UPDATE employee SET on_probation = true, hire_date = :hired
+				WHERE code IN ('DC-1', 'DC-2')""")
+			.param("hired", today.minusDays(80))
+			.update();
+
+		DashboardSummaryResponse summary = read();
+
+		assertThat(summary.upcomingEnds()).filteredOn(end -> end.resource() != null
+				&& end.resource().employeeNumber().startsWith("DC-"))
+			.singleElement()
+			.satisfies(end -> {
+				assertThat(end.type()).isEqualTo(UpcomingEventType.PROBATION_END);
+				assertThat(end.resource().employeeNumber()).isEqualTo("DC-1");
+				assertThat(end.date()).isEqualTo(today.plusDays(10));
+				assertThat(end.daysRemaining()).isEqualTo(10);
+				assertThat(end.client().name()).isEqualTo("DC ACME");
+				assertThat(end.project().name()).isEqualTo("DC Portal");
+			});
+		assertThat(summary.upcomingEnds()).extracting(UpcomingEventResponse::type)
+			.doesNotContain(UpcomingEventType.VACATION_START, UpcomingEventType.PENDING_CONFIRMATION);
+		assertThat(summary.indicators().dueIn30Days()).isEqualTo(summary.upcomingEnds().size());
 	}
 
 	/** CA-08: every other role gets 403. */
