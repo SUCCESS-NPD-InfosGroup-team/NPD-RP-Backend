@@ -6,13 +6,13 @@ and keep the current frontend working. What and why: [spec.md](spec.md). How: [d
 
 | # | Branch | Content | Est. lines | Depends on | Status |
 |---|--------|---------|------------|------------|--------|
-| 1 | `docs/SCRUM-249-evaluation-spec` | `spec.md` and `design.md`. | ~385 | — | Pending |
-| 2 | `docs/SCRUM-249-evaluation-plan` | This `plan.md`. | ~110 | PR 1 | Pending |
-| 3 | `feature/SCRUM-249-evaluation-validator` | `EntryTextRules.checkOptionalText`, the request and command records, `EvaluationRequestValidator` and its messages (design decision 2). | ~320 | PR 2 | Pending |
-| 4 | `feature/SCRUM-249-talent-review-sync` | `ResourceUpdateService.updateTalentReview` and its tests (decision 4). | ~150 | PR 3 | Pending |
-| 5 | `feature/SCRUM-249-evaluation-kind` | Migration V20, the `exists…` repository method, `HistoryEntryLogger` returning the resource and the `save(entry, talentReviews)` overload (decisions 3, 6). | ~180 | PR 4 | Pending |
-| 6 | `feature/SCRUM-249-evaluation-service` | `EvaluationService` and its tests (decisions 3, 4, 6). | ~380 | PR 5 | Pending |
-| 7 | `feature/SCRUM-249-evaluation-endpoint` | `EvaluationController`, the `SecurityConfig` rule and the OpenAPI (decisions 1, 5). | ~300 | PR 6 | Pending |
+| 1 | `docs/SCRUM-249-evaluation-spec` | `spec.md` and `design.md`. | ~385 | — | Merged ([#196](https://github.com/SUCCESS-NPD-InfosGroup-team/NPD-RP-Backend/pull/196)) |
+| 2 | `docs/SCRUM-249-evaluation-plan` | This `plan.md`. | ~110 | PR 1 | Merged ([#197](https://github.com/SUCCESS-NPD-InfosGroup-team/NPD-RP-Backend/pull/197)) |
+| 3 | `feature/SCRUM-249-evaluation-validator` | `EntryTextRules.checkOptionalText`, the request and command records, `EvaluationRequestValidator` and its messages (design decision 2). | ~380 | PR 2 | Pending |
+| 4 | `feature/SCRUM-249-talent-review-sync` | `ResourceUpdateService.updateTalentReview` and its tests (decision 4). | ~160 | PR 3 | Pending |
+| 5 | `feature/SCRUM-249-evaluation-kind` | Migration V20, the `exists…` repository method, `HistoryEntryLogger` returning the resource and the `save(entry, talentReviews)` overload (decisions 3, 6). | ~235 | PR 4 | Pending |
+| 6 | `feature/SCRUM-249-evaluation-service` | `EvaluationService` and its unit tests (decisions 3, 4, 6). | ~340 | PR 5 | Pending |
+| 7 | `feature/SCRUM-249-evaluation-endpoint` | `EvaluationController`, the `SecurityConfig` rule, the OpenAPI, and the web and integration tests (decisions 1, 5). | ~400 | PR 6 | Pending |
 
 Each code PR states "Part N of 5 code PRs. Jira: SCRUM-249 (SCRUM-102)". The PRs are stacked: each branch
 starts from the previous one. The service lands before the controller, so nothing is reachable through the
@@ -78,10 +78,8 @@ Delivered by SCRUM-254, SCRUM-196, SCRUM-251 and SCRUM-243 and reused as it is:
   `ResourceUpdateService.updateTalentReview`.
 - Tests: `EvaluationServiceTest` (Mockito, with the real `HistoryEntryLogger` and a fixed `Clock`: kind for
   each case, Bogotá day, actor, trimmed texts, the order of the checks, nothing saved on 404/409/400, the
-  index violation turned into `CONCURRENT_MODIFICATION` and any other one rethrown);
-  `EvaluationIntegrationTest` (Testcontainers: stored with `createdAt`, the employee's Talent Review
-  updated and audited, a failure of the Talent Review update leaves no entry, accepted after returning
-  from Baja, shown in the timeline and summary, and `ProbationEndRule` no longer returns the person).
+  index violation turned into `CONCURRENT_MODIFICATION` and any other one rethrown). The integration test
+  moved to PR 7: with it, this PR measured 472 lines.
 
 ## PR 7 — Endpoint
 
@@ -94,8 +92,10 @@ Delivered by SCRUM-254, SCRUM-196, SCRUM-251 and SCRUM-243 and reused as it is:
 - Tests: `EvaluationControllerTest` (`@SpringBootTest(webEnvironment = RANDOM_PORT)` +
   `TestcontainersConfiguration`): 201 with today's date, with a `date` and a `kind` in the body ignored;
   403 for Sales / Customer Success and Guest with nothing saved; 401; 404; 400 `INVALID_REQUEST` and
-  `VALIDATION_FAILED` with every field and the Spanish messages; 409 `COLLABORATOR_TERMINATED`; after the
-  201 the timeline returns the entry to Operations and to Sales / Customer Success, and Guest gets 403.
+  `VALIDATION_FAILED` with every field and the Spanish messages; 409 `COLLABORATOR_TERMINATED`.
+  `EvaluationIntegrationTest` (Testcontainers): probation then additional, the employee's Talent Review
+  updated, the summary's probation evaluation done, and a failure of the Talent Review update leaves no
+  entry. The timeline reading and the audit row are already covered by `TimelineControllerTest` and PR 4.
 
 **After the merge:** move SCRUM-249 to Done. Tell the frontend that SCRUM-250 sends `talentReviewId`,
 `rating`, `comment` and `feedbackSource`; takes the options from `GET /api/v1/planner/catalogs/talent-reviews`;
