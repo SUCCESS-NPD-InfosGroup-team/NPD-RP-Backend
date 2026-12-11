@@ -37,7 +37,8 @@ class ProbationEvaluationQueryTest {
 	private long darioId;
 
 	/**
-	 * Ana has two probation evaluations, Beto only an additional one, Carla only a recognition and Dario
+	 * Ana has a probation and an additional evaluation (only one probation
+	 * evaluation fits, V20), Beto only an additional one, Carla only a recognition and Dario
 	 * nothing.
 	 */
 	@BeforeEach
@@ -48,7 +49,7 @@ class ProbationEvaluationQueryTest {
 		carlaId = insertEmployee("PE-3");
 		darioId = insertEmployee("PE-4");
 		insertEvaluation(anaId, "PROBATION");
-		insertEvaluation(anaId, "PROBATION");
+		insertEvaluation(anaId, "ADDITIONAL");
 		insertEvaluation(betoId, "ADDITIONAL");
 		jdbc.sql("""
 				INSERT INTO history_entry (employee_id, type, event_date, title, description, created_by)
@@ -64,7 +65,7 @@ class ProbationEvaluationQueryTest {
 		jdbc.sql("DELETE FROM job_position WHERE name LIKE 'PE %'").update();
 	}
 
-	/** Only who has a probation evaluation, once even with two; additional ones and other entries do not count. */
+	/** Only who has a probation evaluation, once even with other evaluations; additional ones and other entries do not count. */
 	@Test
 	void givesOnlyThePeopleWithAProbationEvaluation() {
 		assertThat(service.withProbationEvaluation(List.of(anaId, betoId, carlaId, darioId))).containsExactly(anaId);
