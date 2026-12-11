@@ -63,6 +63,16 @@ public interface HistoryEntryRepository
 	Optional<HistoryEntry> findFirstByEmployeeIdAndInitialRoleTrue(long employeeId);
 
 	/**
+	 * Whether a collaborator has an evaluation of a kind, to decide the kind of a new one (SCRUM-249).
+	 *
+	 * @param employeeId employee id
+	 * @param type {@link HistoryEntryType#EVALUATION}
+	 * @param kind kind of evaluation, e.g. {@link EvaluationKind#PROBATION}
+	 * @return {@code true} if there is at least one
+	 */
+	boolean existsByEmployeeIdAndTypeAndEvaluationKind(long employeeId, HistoryEntryType type, EvaluationKind kind);
+
+	/**
 	 * Of some collaborators, the ones with at least one evaluation of a kind, in one query for the
 	 * probation end notice (SCRUM-243).
 	 *
