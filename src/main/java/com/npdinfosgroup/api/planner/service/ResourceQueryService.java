@@ -1,5 +1,6 @@
 package com.npdinfosgroup.api.planner.service;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -12,8 +13,10 @@ import com.npdinfosgroup.api.planner.dto.response.IdName;
 import com.npdinfosgroup.api.planner.dto.response.ItemsResponse;
 import com.npdinfosgroup.api.planner.dto.response.ResourceResponse;
 import com.npdinfosgroup.api.planner.dto.response.RoleHeadcountResponse;
+import com.npdinfosgroup.api.planner.dto.response.RosterPerson;
 import com.npdinfosgroup.api.planner.persistence.entity.Employee;
 import com.npdinfosgroup.api.planner.persistence.entity.ResourceSituation;
+import com.npdinfosgroup.api.planner.persistence.entity.RosterEntry;
 import com.npdinfosgroup.api.planner.persistence.query.CodeHeadcount;
 import com.npdinfosgroup.api.planner.persistence.repository.EmployeeRepository;
 import com.npdinfosgroup.api.planner.persistence.repository.ResourceSituationRepository;
@@ -202,6 +205,37 @@ public class ResourceQueryService {
 			.stream()
 			.map(row -> new RoleHeadcountResponse(row.roleId(), row.roleName(), row.resources()))
 			.toList();
+	}
+
+	/**
+	 * The collaborators a monthly report counts (SCRUM-265): not on Baja, Licencia included, NPD leads with
+	 * or without a project, and everyone else whose project belongs to an active client.
+	 *
+	 * @return the people, by name, with their client, project and NPD lead as Recursos shows them
+	 */
+	@Transactional(readOnly = true)
+	public List<RosterPerson> monthlyRoster() {
+		return roster.findMonthlyRoster(ResourceRequestValidator.TERMINATED).stream().map(this::toPerson).toList();
+	}
+
+	/**
+	 * Some people as Recursos shows them, whatever their status: the departures of a monthly report name
+	 * people who may be on Baja by now.
+	 *
+	 * @param ids employee ids
+	 * @return the people that exist, in no given order
+	 */
+	@Transactional(readOnly = true)
+	public List<RosterPerson> findPeople(Collection<Long> ids) {
+		if (ids.isEmpty()) {
+			return List.of();
+		}
+		return roster.findByIdIn(ids).stream().map(this::toPerson).toList();
+	}
+
+	private RosterPerson toPerson(RosterEntry row) {
+		return new RosterPerson(row.getId(), row.getEmployeeCode(), row.getFullName(), row.getClientName(),
+				row.getProjectName(), row.getLeaderName(), row.getAssignmentStartDate(), row.isNpdLead());
 	}
 
 	/**
