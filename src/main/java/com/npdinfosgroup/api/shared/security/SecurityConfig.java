@@ -75,6 +75,8 @@ class SecurityConfig {
 				.requestMatchers(HttpMethod.GET, "/api/*/history/**").hasAnyRole(operationsAdministrator, customerSuccess)
 				// The Tablero and its figures: only Operations administrators (SCRUM-256)
 				.requestMatchers(HttpMethod.GET, "/api/*/insights/**").hasRole(operationsAdministrator)
+				// The monthly report and its dev-mode generation: only Operations administrators (SCRUM-265)
+				.requestMatchers("/api/*/reports/**").hasRole(operationsAdministrator)
 				// User management, whatever the method: only Operations administrators
 				.requestMatchers("/api/*/access/**").hasRole(operationsAdministrator)
 				// Default deny: a valid token without a known role reaches nothing
