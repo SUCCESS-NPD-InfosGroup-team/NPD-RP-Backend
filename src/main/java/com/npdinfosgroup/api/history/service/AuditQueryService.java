@@ -7,6 +7,7 @@ import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 
 import com.npdinfosgroup.api.history.dto.request.AuditLogCriteria;
@@ -15,6 +16,7 @@ import com.npdinfosgroup.api.history.dto.response.AuditLogEntryResponse;
 import com.npdinfosgroup.api.history.dto.response.AuditLogResponse;
 import com.npdinfosgroup.api.history.dto.response.LastChangeResponse;
 import com.npdinfosgroup.api.history.dto.response.LatestChange;
+import com.npdinfosgroup.api.history.dto.response.ProjectExit;
 import com.npdinfosgroup.api.history.persistence.entity.AuditEntry;
 import com.npdinfosgroup.api.history.persistence.query.AuditEntrySpecifications;
 import com.npdinfosgroup.api.history.persistence.repository.AuditEntryRepository;
@@ -44,6 +46,17 @@ public class AuditQueryService {
 	static final String RESOURCE = "employee";
 
 	private static final String CREATE = "CREATE";
+
+	private static final String PROJECT = "assignment.project";
+
+	private static final String CLIENT = "assignment.client";
+
+	private static final String LEADER = "assignment.leader";
+
+	private static final String TERMINATION_REASON = "termination.reason";
+
+	/** The fields that describe someone leaving their project, as {@code ResourceMapper.auditValues} names them. */
+	private static final List<String> EXIT_FIELDS = List.of(PROJECT, CLIENT, LEADER, TERMINATION_REASON);
 
 	/** Scope of the field messages of the log ({@code validation.auditLog.<field>.<CODE>}). */
 	private static final String MESSAGE_SCOPE = "auditLog";
@@ -81,6 +94,50 @@ public class AuditQueryService {
 	public Optional<LatestChange> findLatestChange() {
 		return repository.findFirstByOrderByOccurredAtDescIdDesc()
 			.map(last -> new LatestChange(last.getActor(), last.getOccurredAt()));
+	}
+
+	/**
+	 * Every time a resource left its project in a period, for the departures of the monthly report
+	 * (SCRUM-265 design, Decision 1): a change that cleared {@code assignment.project}. The rows saved with
+	 * it, which share its moment, give the client, project and NPD lead left and, for a Baja, its reason.
+	 *
+	 * @param from start of the period, included
+	 * @param to end of the period, excluded
+	 * @return the exits, oldest first; a resource that left twice has two
+	 */
+	@Transactional(readOnly = true)
+	public List<ProjectExit> projectExits(Instant from, Instant to) {
+		List<ProjectExit> exits = new ArrayList<>();
+		List<AuditEntry> change = new ArrayList<>();
+		for (AuditEntry row : repository.findFieldChanges(RESOURCE, EXIT_FIELDS, from, to)) {
+			if (!change.isEmpty() && !sameChange(change.getFirst(), row)) {
+				toExit(change).ifPresent(exits::add);
+				change.clear();
+			}
+			change.add(row);
+		}
+		if (!change.isEmpty()) {
+			toExit(change).ifPresent(exits::add);
+		}
+		return exits;
+	}
+
+	private static boolean sameChange(AuditEntry first, AuditEntry row) {
+		return first.getEntityId().equals(row.getEntityId()) && first.getOccurredAt().equals(row.getOccurredAt());
+	}
+
+	/** The exit of one change, if it cleared the project; a new or changed project is not an exit. */
+	private static Optional<ProjectExit> toExit(List<AuditEntry> change) {
+		Optional<AuditEntry> project = field(change, PROJECT)
+			.filter(row -> row.getOldValue() != null && row.getNewValue() == null);
+		return project.map(row -> new ProjectExit(row.getEntityId(), row.getOccurredAt(),
+				field(change, CLIENT).map(AuditEntry::getOldValue).orElse(null), row.getOldValue(),
+				field(change, LEADER).map(AuditEntry::getOldValue).orElse(null),
+				field(change, TERMINATION_REASON).map(AuditEntry::getNewValue).filter(Objects::nonNull).orElse(null)));
+	}
+
+	private static Optional<AuditEntry> field(List<AuditEntry> change, String field) {
+		return change.stream().filter(row -> row.getField().equals(field)).findFirst();
 	}
 
 	/**
