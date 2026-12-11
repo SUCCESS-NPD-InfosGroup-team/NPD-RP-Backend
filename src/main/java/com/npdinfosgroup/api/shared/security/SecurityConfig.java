@@ -65,9 +65,10 @@ class SecurityConfig {
 				// Manual run of the e-mail notices; the route only exists in dev mode (SCRUM-27)
 				.requestMatchers(HttpMethod.POST, "/api/*/notifications/runs").hasRole(operationsAdministrator)
 				.requestMatchers(HttpMethod.GET, "/api/*/history/resources/*/audit-log").hasRole(operationsAdministrator)
-				// Logging history entries: only Operations administrators (SCRUM-196, SCRUM-251); Sales / Customer Success only read
+				// Logging history entries: only Operations administrators (SCRUM-196, SCRUM-251, SCRUM-249); Sales / Customer Success only read
 				.requestMatchers(HttpMethod.POST, "/api/*/history/resources/*/recognitions",
-						"/api/*/history/resources/*/incidents").hasRole(operationsAdministrator)
+						"/api/*/history/resources/*/incidents", "/api/*/history/resources/*/evaluations")
+					.hasRole(operationsAdministrator)
 				// "Último cambio" belongs to the resource detail panel, which every role sees
 				.requestMatchers(HttpMethod.GET, "/api/*/history/resources/*/last-change").hasAnyRole(Role.realmNames())
 				// The rest of the history: read-only for Sales / Customer Success, no access for the other roles
