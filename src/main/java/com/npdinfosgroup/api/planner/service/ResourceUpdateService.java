@@ -178,6 +178,28 @@ public class ResourceUpdateService {
 		return saveAndAudit(employee, before, command.actor());
 	}
 
+	/**
+	 * Sets the Talent Review result of a resource from its latest evaluation (SCRUM-249 CA-04), audited like
+	 * an edit. Runs in the caller's transaction, so if the evaluation is not saved this change is not either.
+	 * <p>
+	 * There is no version to compare: the evaluation form does not read the record. A save of the record
+	 * between the load and the write still gives a conflict. The value is not checked here: the caller
+	 * validated it against the catalog. The same value as before saves nothing and leaves no audit row.
+	 *
+	 * @param id the resource
+	 * @param talentReviewId the Talent Review result to set
+	 * @param actor who logged the evaluation
+	 * @throws NotFoundException if the resource does not exist
+	 * @throws ApiException {@link ErrorCode#CONCURRENT_MODIFICATION} if someone saved the record meanwhile
+	 */
+	@Transactional
+	public void updateTalentReview(long id, short talentReviewId, String actor) {
+		Employee employee = employees.findDetailedById(id).orElseThrow(() -> new NotFoundException(id));
+		Before before = before(employee);
+		employee.setTalentReviewId(talentReviewId);
+		saveAndAudit(employee, before, actor);
+	}
+
 	/** What an edit needs to know from before the change: the audited values, the role and the hire date. */
 	private record Before(Map<String, String> audit, RoleSnapshot role, LocalDate hireDate) {
 	}
