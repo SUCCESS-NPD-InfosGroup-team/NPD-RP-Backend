@@ -98,6 +98,24 @@ class EvaluationControllerTest {
 	}
 
 	/**
+	 * The comment sent as {@code description}, the name the card returns it with, is saved too (SCRUM-249
+	 * CA-09: it was dropped without an error).
+	 */
+	@Test
+	void savesTheCommentSentAsDescription() {
+		post(ADMIN, employeeId, valid.replace("\"comment\"", "\"description\""))
+			.expectStatus()
+			.isCreated()
+			.expectBody()
+			.jsonPath("$.description").isEqualTo("Se adaptó rápido al equipo.");
+		String stored = jdbc.sql("SELECT description FROM history_entry WHERE employee_id = :id")
+			.param("id", employeeId)
+			.query(String.class)
+			.single();
+		assertThat(stored).isEqualTo("Se adaptó rápido al equipo.");
+	}
+
+	/**
 	 * Sales / Customer Success, Guest and NPD leads cannot log, and nothing is saved (CA-05).
 	 *
 	 * @param role realm role used as the token
