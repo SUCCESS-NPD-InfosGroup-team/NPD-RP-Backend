@@ -7,6 +7,7 @@ import java.sql.Types;
 
 import com.npdinfosgroup.api.TestcontainersConfiguration;
 import com.npdinfosgroup.api.planner.persistence.entity.RosterEntry;
+import com.npdinfosgroup.api.planner.persistence.query.RosterGroup;
 import com.npdinfosgroup.api.planner.persistence.query.RosterEntrySpecifications;
 import com.npdinfosgroup.api.planner.persistence.repository.RosterEntryRepository;
 import org.junit.jupiter.api.AfterEach;
@@ -20,7 +21,8 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 
 /**
  * The totals of the roster groups in one query: one entry per project with matching rows, plus the
- * {@code null} key for the people without project, narrowed by the same filters as the search.
+ * groups without project («Sin proyecto» and the NPD leads, SCRUM-242), narrowed by the same filters as
+ * the search.
  */
 @SpringBootTest
 @Import(TestcontainersConfiguration.class)
@@ -38,7 +40,10 @@ class RosterGroupTotalsTest {
 
 	private long betaId;
 
-	/** Two projects (three and one people) and two people without project, one of them on level 2. */
+	/**
+	 * Two projects (three and one people), two people without project (one of them on level 2) and an
+	 * NPD lead without project.
+	 */
 	@BeforeEach
 	void createRoster() {
 		positionId = insert("INSERT INTO job_position (name) VALUES ('GT Analista') RETURNING id");
@@ -51,6 +56,8 @@ class RosterGroupTotalsTest {
 		insertEmployee("GT-4", betaId, 3);
 		insertEmployee("GT-5", null, 2);
 		insertEmployee("GT-6", null, 3);
+		insertEmployee("GT-7", null, 3);
+		jdbc.sql("UPDATE employee SET is_npd_lead = true WHERE code = 'GT-7'").update();
 	}
 
 	/** Deletes the rows of the test. */
@@ -62,17 +69,19 @@ class RosterGroupTotalsTest {
 		jdbc.sql("DELETE FROM job_position WHERE name LIKE 'GT %'").update();
 	}
 
-	/** Without other filters, every group of the test, including the people without project under the null key. */
+	/** Without other filters, every group of the test; the NPD lead is not counted as «Sin proyecto». */
 	@Test
 	void countsEveryGroup() {
-		assertThat(roster.countByGroup(ofThisTest())).containsOnly(entry(alphaId, 3L),
-				entry(betaId, 1L), entry(null, 2L));
+		assertThat(roster.countByGroup(ofThisTest())).containsOnly(entry(new RosterGroup(2, alphaId), 3L),
+				entry(new RosterGroup(2, betaId), 1L), entry(new RosterGroup(1, null), 2L),
+				entry(new RosterGroup(3, null), 1L));
 	}
 
 	/** The filters narrow the totals, and a group left without rows is absent. */
 	@Test
 	void countsOnlyTheFilteredRows() {
-		assertThat(roster.countByGroup(ofThisTest().and(levelTwo()))).containsOnly(entry(alphaId, 1L), entry(null, 1L));
+		assertThat(roster.countByGroup(ofThisTest().and(levelTwo())))
+			.containsOnly(entry(new RosterGroup(2, alphaId), 1L), entry(new RosterGroup(1, null), 1L));
 	}
 
 	/** Only the rows of this test, whatever other tests left in the database. */

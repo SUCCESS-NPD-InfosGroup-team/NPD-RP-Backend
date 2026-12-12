@@ -13,6 +13,7 @@ PostgreSQL 18 schema, versioned with Flyway in [`src/main/resources/db/migration
 | `V12__app_user_employee_link.sql` | `app_user.employee_id` (the employee record of an NPD lead user) and `app_user.version`; the inactive termination reason `CAMBIO_DE_ROL` |
 | `V13__app_user_deactivation.sql` | `app_user.disabled_at` (moment of a deactivation, set only while `DISABLED`) and the `DELETE` action in `audit_log` |
 | `V14__drop_app_user_deactivation.sql` | Users are deleted at once (SCRUM-231): deletes the `DISABLED` users with their `DELETE` audit rows, drops `app_user.disabled_at` and the `DISABLED` state |
+| `V18__create_history_entry.sql` | `history_entry`: a collaborator's evaluations, recognitions, incidents and role changes (SCRUM-254), and the "Rol inicial" of every existing employee |
 
 Images: [`er-diagram.png`](er-diagram.png). Editable diagram: [`er-diagram.drawio`](er-diagram.drawio) (open at https://app.diagrams.net).
 
@@ -80,6 +81,10 @@ erDiagram
         varchar name UK }
     equipment_provider { smallint id PK
         varchar code UK "INFOS, CLIENTE" }
+    history_entry { bigint id PK
+        bigint employee_id FK "required"
+        varchar type "EVALUATION, RECOGNITION, INCIDENT, ROLE_CHANGE"
+        date event_date "required" }
 
     client             ||--o{ project  : "has"
     project            |o--o{ employee : "works on"
@@ -94,6 +99,8 @@ erDiagram
     termination_reason |o--o{ employee : "termination"
     client_role        |o--o{ employee : "role at client"
     equipment_provider |o--o{ employee : "laptop"
+    employee           ||--o{ history_entry : "history"
+    talent_review      |o--o{ history_entry : "evaluation result"
 ```
 
 Every table also has `created_at` and `updated_at` (kept by the `set_updated_at` trigger). Catalogs have `name` (the display text, in Spanish because end users see it) and `active`.
@@ -130,6 +137,7 @@ Rebuilds the planner, one row per employee, for the roster, the table view and e
 
 | Situation | Condition |
 |---|---|
+| `LIDER_NPD` | No project and marked as NPD lead (`is_npd_lead`, V15) |
 | `SIN_PROYECTO` | No project |
 | `PENDIENTE_CONFIRMACION` | `project_end_date` has passed and nobody has extended it |
 | `ASIGNADO` | Any other case |
@@ -146,8 +154,9 @@ Besides the planner columns (names), it exposes ids and project data so the API 
 | `on_probation` | `employee.on_probation` | Draw day 90 of probation on the roster bar |
 | `client_role_id` | `employee.client_role_id` | Filter the roster by role in the client |
 | `assignment_start_date` | later of `project.created_at` and `employee.hire_date` | Start of the roster bar |
-| `roster_group` | 0 = inactive project ("No especificado"), 1 = without project, 2 = active project | Order of the roster groups: the records to fix go first |
+| `roster_group` | 0 = inactive project ("No especificado"), 1 = without project, 2 = active project, 3 = NPD leads without project | Order of the roster groups: the records to fix go first |
 | `search_text` | name, employee number, project and client, in lower case without accents | Roster search ("zuniga" finds "Zúñiga") |
+| `is_npd_lead` | `employee.is_npd_lead` | "Líder NPD" tag of the roster row |
 
 ## `project_summary_v`
 
@@ -176,6 +185,23 @@ Change history of the records written through the API (not of the one-time impor
 | `actor`, `occurred_at` | `preferred_username` of the Keycloak token, and when |
 
 The audit rows are written in the same transaction as the change, so both are saved or neither is.
+
+## `history_entry`
+
+A collaborator's history for the timeline (HU-05): one row per entry, four types in one table so the timeline filters, orders, pages and counts them in one query ([SCRUM-254 design](../specs/SCRUM-254/design.md)). It is not the audit log: it records business events, not field edits.
+
+| Column | Meaning |
+|---|---|
+| `employee_id` | The collaborator; the entries are deleted with the employee (`ON DELETE CASCADE`) |
+| `type` | `EVALUATION`, `RECOGNITION`, `INCIDENT` or `ROLE_CHANGE` |
+| `event_date` | Day of the event, not of the logging (`created_at`) |
+| `title`, `description` | Title of a recognition or incident; text of any entry |
+| `evaluation_kind`, `talent_review_id`, `rating`, `feedback_source` | Evaluation: `PROBATION` or `ADDITIONAL`, Talent Review, 1 to 5, who gave the feedback |
+| `incident_type`, `incident_severity` | Incident: free text, and `LOW`, `MEDIUM` or `HIGH` |
+| `initial_role`, `previous_role`, `new_role`, `previous_level`, `new_level`, `client_name`, `project_name` | Role change, as text at the time of the change; `initial_role` is the role at hire |
+| `created_by`, `created_at` | `preferred_username` of who logged it (`system` for automatic rows), and when |
+
+A `CHECK` per type refuses a row without what its card needs: an evaluation needs kind, Talent Review and rating; a recognition, title and description; an incident, title and severity; a role change, `initial_role`. V18 adds one "Rol inicial" per existing employee, dated on the hire date.
 
 ## API rules (not enforced by the database)
 

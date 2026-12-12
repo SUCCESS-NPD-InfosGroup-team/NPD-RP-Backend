@@ -25,6 +25,11 @@ cp .env.example .env
 | `DB_USER`     | `npd_rp`       | Database user                                            |
 | `DB_PASSWORD` | `change-me`    | Database password                                        |
 | `APP_DEV_MODE`| `false`        | Exposes OpenAPI (`/v3/api-docs`) and Scalar UI (`/scalar`). Keep `false` on Railway |
+| `MAIL_PROVIDER` | `log`        | Where the e-mail notices go: `log` (only logged), `smtp` (Mailpit locally) or `resend` (Railway) |
+| `RESEND_API_KEY` | *(empty)*    | Resend API key, required with `MAIL_PROVIDER=resend` (the one Keycloak uses) |
+| `MAIL_FROM`   | `operaciones.npd@infosgroup.com` | Shared Operations account the notices are sent from |
+| `SMTP_HOST`   | `localhost`    | SMTP server for `MAIL_PROVIDER=smtp` (Mailpit); `mailpit` inside Docker Compose |
+| `SMTP_PORT`   | `1025`         | SMTP port (Mailpit's default)                            |
 
 `DB_HOST` / `DB_PORT` describe the database **from your machine**. Inside Docker Compose the API always connects to `postgres:5432`, regardless of these values.
 

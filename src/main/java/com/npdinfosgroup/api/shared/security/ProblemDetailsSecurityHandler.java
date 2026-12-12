@@ -8,14 +8,20 @@ import com.npdinfosgroup.api.shared.exception.ErrorCode;
 import com.npdinfosgroup.api.shared.exception.ProblemDetailFactory;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.ProblemDetail;
 import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.core.Authentication;
 import org.springframework.security.core.AuthenticationException;
+import org.springframework.security.core.GrantedAuthority;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.oauth2.core.OAuth2ErrorCodes;
 import org.springframework.security.oauth2.jwt.JwtValidationException;
+import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
 import org.springframework.security.web.AuthenticationEntryPoint;
 import org.springframework.security.web.access.AccessDeniedHandler;
 import org.springframework.security.web.csrf.CsrfException;
@@ -35,6 +41,10 @@ import tools.jackson.databind.json.JsonMapper;
 @Component
 @ConditionalOnWebApplication(type = ConditionalOnWebApplication.Type.SERVLET)
 class ProblemDetailsSecurityHandler implements AuthenticationEntryPoint, AccessDeniedHandler {
+
+	private static final Logger log = LoggerFactory.getLogger(ProblemDetailsSecurityHandler.class);
+
+	private static final String ROLE_PREFIX = "ROLE_";
 
 	private final ProblemDetailFactory problems;
 
@@ -96,7 +106,8 @@ class ProblemDetailsSecurityHandler implements AuthenticationEntryPoint, AccessD
 	}
 
 	/**
-	 * Answers 403 when the user's role does not allow the operation.
+	 * Answers 403 when the user's role does not allow the operation, and logs the attempt: method, path,
+	 * the Keycloak user id and the roles of the token, never the token or the username.
 	 * <p>
 	 * A CSRF rejection answers 401 instead: requests with a bearer token skip the CSRF check, so only a
 	 * write without token gets here, and the user has to sign in, not ask for another role.
@@ -114,7 +125,38 @@ class ProblemDetailsSecurityHandler implements AuthenticationEntryPoint, AccessD
 			write(request, response, ErrorCode.UNAUTHORIZED);
 			return;
 		}
+		Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+		log.warn("Access denied: {} {} for user {} with roles {}", request.getMethod(), request.getRequestURI(),
+				userId(authentication), roles(authentication));
 		write(request, response, ErrorCode.FORBIDDEN);
+	}
+
+	/**
+	 * The Keycloak user id (the token's subject), which identifies the user without personal data.
+	 *
+	 * @param authentication current authentication, may be {@code null}
+	 * @return the subject, or {@code unknown} without a token
+	 */
+	static String userId(Authentication authentication) {
+		return authentication instanceof JwtAuthenticationToken jwt ? jwt.getToken().getSubject() : "unknown";
+	}
+
+	/**
+	 * The roles of the current authentication, without other authorities such as the
+	 * {@code FACTOR_BEARER} that Spring Security adds for a bearer token.
+	 *
+	 * @param authentication current authentication, may be {@code null}
+	 * @return the {@code ROLE_} authorities; empty without authentication
+	 */
+	static List<String> roles(Authentication authentication) {
+		if (authentication == null) {
+			return List.of();
+		}
+		return authentication.getAuthorities()
+			.stream()
+			.map(GrantedAuthority::getAuthority)
+			.filter(authority -> authority.startsWith(ROLE_PREFIX))
+			.toList();
 	}
 
 	private void write(HttpServletRequest request, HttpServletResponse response, ErrorCode code) throws IOException {

@@ -74,6 +74,16 @@
 			<groupId>org.springframework.boot</groupId>
 			<artifactId>spring-boot-starter-validation</artifactId>
 		</dependency>
+		<!-- E-mail notices (SCRUM-28): SMTP to Mailpit in the local stack -->
+		<dependency>
+			<groupId>org.springframework.boot</groupId>
+			<artifactId>spring-boot-starter-mail</artifactId>
+		</dependency>
+		<!-- Shared layout of the e-mail notices (SCRUM-28 design, Decision 2): escapes every value -->
+		<dependency>
+			<groupId>org.springframework.boot</groupId>
+			<artifactId>spring-boot-starter-thymeleaf</artifactId>
+		</dependency>
 		<!-- Validates the Keycloak access token (JWT) of every API call -->
 		<dependency>
 			<groupId>org.springframework.boot</groupId>

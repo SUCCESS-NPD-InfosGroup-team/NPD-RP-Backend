@@ -4,6 +4,7 @@ import java.util.List;
 import java.util.Map;
 
 import com.npdinfosgroup.api.history.service.AuditService;
+import com.npdinfosgroup.api.history.service.RoleHistoryService;
 import com.npdinfosgroup.api.planner.dto.request.RegisterResourceCommand;
 import com.npdinfosgroup.api.planner.dto.request.RegisterResourceRequest;
 import com.npdinfosgroup.api.planner.dto.response.ResourceResponse;
@@ -42,6 +43,8 @@ public class ResourceRegistrationService {
 
 	private final ResourceMapper mapper;
 
+	private final RoleHistoryService roleHistory;
+
 	/**
 	 * Creates the service.
 	 *
@@ -50,14 +53,16 @@ public class ResourceRegistrationService {
 	 * @param queries gives the situation of the saved record
 	 * @param audit records the initial values
 	 * @param mapper builds the response and the audited values
+	 * @param roleHistory writes the initial role of the history
 	 */
 	ResourceRegistrationService(ResourceRequestValidator validator, EmployeeRepository employees,
-			ResourceQueryService queries, AuditService audit, ResourceMapper mapper) {
+			ResourceQueryService queries, AuditService audit, ResourceMapper mapper, RoleHistoryService roleHistory) {
 		this.validator = validator;
 		this.employees = employees;
 		this.queries = queries;
 		this.audit = audit;
 		this.mapper = mapper;
+		this.roleHistory = roleHistory;
 	}
 
 	/**
@@ -74,9 +79,25 @@ public class ResourceRegistrationService {
 	 */
 	@Transactional
 	public ResourceResponse register(RegisterResourceCommand command) {
+		return register(command, false);
+	}
+
+	/**
+	 * Registers a resource, marked as NPD lead or not. The mark is set before the insert, so the audited
+	 * initial values include it (SCRUM-242 CA-20).
+	 *
+	 * @param command the resource and who registers it
+	 * @param npdLead whether the new employee is an NPD lead
+	 * @return the saved record, with version 0
+	 * @throws ValidationException with every invalid field
+	 * @throws ApiException {@link ErrorCode#EMPLOYEE_NUMBER_TAKEN} if the employee number is taken
+	 */
+	@Transactional
+	public ResourceResponse register(RegisterResourceCommand command, boolean npdLead) {
 		RegisterResourceRequest request = command.resource();
 		short statusId = validator.validateNew(request);
 		Employee employee = toEmployee(request, statusId);
+		employee.setNpdLead(npdLead);
 		try {
 			employees.saveAndFlush(employee);
 		}
@@ -90,8 +111,9 @@ public class ResourceRegistrationService {
 		long id = employee.getId();
 		// Loads what the database set: generated columns and the names of the related catalogs
 		employees.refresh(employee);
-		ResourceResponse response = mapper.toResponse(employee, queries.situationOf(id), command.actor());
+		ResourceResponse response = mapper.toResponse(employee, queries.situationOf(id), command.actor(), 0);
 		audit.recordCreation(ResourceQueryService.AUDIT_ENTITY, id, mapper.auditValues(response), command.actor());
+		roleHistory.recordInitialRole(id, employee.getHireDate(), mapper.roleOf(employee), command.actor());
 		log.info("Resource {} registered", id);
 		return response;
 	}

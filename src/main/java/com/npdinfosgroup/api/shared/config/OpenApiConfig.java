@@ -39,8 +39,8 @@ class OpenApiConfig {
 				.version("v1")
 				.description("""
 						API de NPD-RP: reemplaza el Excel actual como única fuente de verdad. \
-						Gestiona e importa sus datos y ofrece análisis estadístico, informes, \
-						exportaciones y notificaciones automáticas."""));
+						Gestiona e importa sus datos y ofrece análisis estadístico, informes y \
+						notificaciones automáticas."""));
 	}
 
 }

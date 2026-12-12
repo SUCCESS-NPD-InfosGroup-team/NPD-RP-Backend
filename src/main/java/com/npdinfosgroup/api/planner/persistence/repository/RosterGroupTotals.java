@@ -3,6 +3,7 @@ package com.npdinfosgroup.api.planner.persistence.repository;
 import java.util.Map;
 
 import com.npdinfosgroup.api.planner.persistence.entity.RosterEntry;
+import com.npdinfosgroup.api.planner.persistence.query.RosterGroup;
 import org.springframework.data.jpa.domain.Specification;
 
 /**
@@ -15,9 +16,9 @@ public interface RosterGroupTotals {
 	 * {@code resource_v} instead of one count per group.
 	 *
 	 * @param filters the same filters as the search
-	 * @return rows per project id; the {@code null} key holds the people without project. Groups without
-	 * matching rows are absent
+	 * @return rows per group; «Sin proyecto» and the NPD leads without project are two groups without
+	 * project id. Groups without matching rows are absent
 	 */
-	Map<Long, Long> countByGroup(Specification<RosterEntry> filters);
+	Map<RosterGroup, Long> countByGroup(Specification<RosterEntry> filters);
 
 }

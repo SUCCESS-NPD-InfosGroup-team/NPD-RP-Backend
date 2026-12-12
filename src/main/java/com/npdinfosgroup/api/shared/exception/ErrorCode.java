@@ -50,17 +50,23 @@ public enum ErrorCode {
 	/** The change would leave no active Operations administrator; nothing was changed. */
 	LAST_OPERATIONS_ADMINISTRATOR(HttpStatus.CONFLICT),
 
-	/** The user is an NPD lead without an employee record, a data error: the account must be deleted. */
-	NPD_LEAD_WITHOUT_EMPLOYEE(HttpStatus.CONFLICT),
+	/**
+	 * The N° de empleado or the email of a new NPD lead belongs to an employee: the {@code reason} property
+	 * says whether they are already an NPD lead, are not one, or are on Baja. Nothing was created.
+	 */
+	NPD_LEAD_EMPLOYEE_EXISTS(HttpStatus.CONFLICT),
 
-	/** An NPD lead employee has the email or number of the new NPD lead: confirm it is the same person. */
-	EXISTING_NPD_LEAD_EMPLOYEE(HttpStatus.CONFLICT),
+	/** The resource is already on Baja; its termination date or reason is changed by editing the resource. */
+	RESOURCE_TERMINATED(HttpStatus.CONFLICT),
 
 	/**
-	 * The employee record cannot be linked to the user: it has another user, is not an NPD lead, or is on
-	 * Baja for another reason; the {@code reason} property says which.
+	 * The resource is not Pendiente de confirmación (its end date has not passed, it has no end date or
+	 * project, or it is on Baja); its end date is changed by editing the resource.
 	 */
-	EMPLOYEE_NOT_LINKABLE(HttpStatus.CONFLICT),
+	NOT_PENDING_CONFIRMATION(HttpStatus.CONFLICT),
+
+	/** The collaborator is on Baja and cannot receive history entries such as recognitions; nothing was saved. */
+	COLLABORATOR_TERMINATED(HttpStatus.CONFLICT),
 
 	/** The database could not be reached; nothing was saved and the request can be retried. */
 	SERVICE_UNAVAILABLE(HttpStatus.SERVICE_UNAVAILABLE),

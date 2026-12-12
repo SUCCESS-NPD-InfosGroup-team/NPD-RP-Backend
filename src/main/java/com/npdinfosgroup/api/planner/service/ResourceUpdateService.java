@@ -1,10 +1,16 @@
 package com.npdinfosgroup.api.planner.service;
 
+import java.time.LocalDate;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 
+import com.npdinfosgroup.api.history.dto.RoleSnapshot;
 import com.npdinfosgroup.api.history.service.AuditService;
+import com.npdinfosgroup.api.history.service.RoleHistoryService;
+import com.npdinfosgroup.api.planner.dto.request.ExtendEndDateCommand;
+import com.npdinfosgroup.api.planner.dto.request.TerminateResourceCommand;
 import com.npdinfosgroup.api.planner.dto.request.UpdateResourceCommand;
 import com.npdinfosgroup.api.planner.dto.request.UpdateResourceRequest;
 import com.npdinfosgroup.api.planner.dto.response.ResourceResponse;
@@ -24,7 +30,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Edits the record of a resource (HU-02) and audits every field that changed.
+ * Edits the record of a resource (HU-02), or only registers its departure (HU-09) or extends its expired
+ * end date (HU-12), and audits every field that changed.
  * <p>
  * The edit replaces the whole record with the one the form sends. It is saved only if nobody saved the
  * record after the user read it (its {@code version}), so two people editing at once never overwrite
@@ -49,6 +56,8 @@ public class ResourceUpdateService {
 
 	private final ResourceMapper mapper;
 
+	private final RoleHistoryService roleHistory;
+
 	/**
 	 * Creates the service.
 	 *
@@ -57,14 +66,16 @@ public class ResourceUpdateService {
 	 * @param queries gives the situation of the saved record
 	 * @param audit records the changes and who made the last one
 	 * @param mapper builds the response and the audited values
+	 * @param roleHistory writes the role-change entries of the history
 	 */
 	ResourceUpdateService(ResourceRequestValidator validator, EmployeeRepository employees,
-			ResourceQueryService queries, AuditService audit, ResourceMapper mapper) {
+			ResourceQueryService queries, AuditService audit, ResourceMapper mapper, RoleHistoryService roleHistory) {
 		this.validator = validator;
 		this.employees = employees;
 		this.queries = queries;
 		this.audit = audit;
 		this.mapper = mapper;
+		this.roleHistory = roleHistory;
 	}
 
 	/**
@@ -91,18 +102,134 @@ public class ResourceUpdateService {
 		if (request.version() != null && !request.version().equals(employee.getVersion())) {
 			throw concurrentModification(employee);
 		}
-		short statusId = validator.validateUpdate(id, request, employee.getLeaderId(), employee.getTerminationReasonId());
-		Map<String, String> before = mapper.auditValues(employee);
+		short statusId = validator.validateUpdate(id, request, employee.getTerminationReasonId(), employee.isNpdLead());
+		Before before = before(employee);
 		ResourceFields.copy(request, statusId, employee);
+		if (request.npdLead() != null) {
+			employee.setNpdLead(request.npdLead());
+		}
+		return saveAndAudit(employee, before, command.actor());
+	}
+
+	/**
+	 * Registers the departure of a resource from its detail (HU-09): it goes on Baja with its
+	 * termination date and reason and leaves its project, the same record an edit to Baja gives. The
+	 * people this resource leads keep it as their lead.
+	 *
+	 * @param command the resource id, the version that was read, the termination date and reason, and
+	 *        who registers it
+	 * @return the saved record, with its new version
+	 * @throws NotFoundException if the resource does not exist
+	 * @throws ApiException {@link ErrorCode#CONCURRENT_MODIFICATION} if someone saved the record after
+	 *         the version that was read, or {@link ErrorCode#RESOURCE_TERMINATED} if it is already on Baja
+	 * @throws ValidationException with every invalid field
+	 */
+	@Transactional
+	public ResourceResponse terminate(TerminateResourceCommand command) {
+		long id = command.id();
+		Employee employee = employees.findDetailedById(id).orElseThrow(() -> new NotFoundException(id));
+		// Checked first: a resource put on Baja by someone else meanwhile is a concurrent change
+		if (command.version() != null && !command.version().equals(employee.getVersion())) {
+			throw concurrentModification(employee);
+		}
+		if (ResourceRequestValidator.TERMINATED.equals(employee.getStatus().getCode())) {
+			throw new ApiException(ErrorCode.RESOURCE_TERMINATED, List.of(), Map.of());
+		}
+		short terminatedId = validator.validateTermination(command, employee.getHireDate());
+		Before before = before(employee);
+		employee.setStatusId(terminatedId);
+		employee.setTerminationDate(command.terminationDate());
+		employee.setTerminationReasonId(command.reasonId());
+		ResourceFields.leaveProject(employee);
+		return saveAndAudit(employee, before, command.actor());
+	}
+
+	/**
+	 * Extends the end date of a resource Pendiente de confirmación from its detail (HU-12): only its
+	 * project end date changes, to a new date or "Indefinido", so it is Asignado again.
+	 * <p>
+	 * Whether it is pending comes from {@code resource_v}, the same situation the detail showed. A
+	 * resource on Baja is rejected too, even if an imported record kept its project and a past date.
+	 *
+	 * @param command the resource id, the version that was read, the new end date or "Indefinido", and
+	 *        who extends it
+	 * @return the saved record, with its new version and situation
+	 * @throws NotFoundException if the resource does not exist
+	 * @throws ApiException {@link ErrorCode#CONCURRENT_MODIFICATION} if someone saved the record after
+	 *         the version that was read, or {@link ErrorCode#NOT_PENDING_CONFIRMATION} if it is not
+	 *         Pendiente de confirmación
+	 * @throws ValidationException with every invalid field
+	 */
+	@Transactional
+	public ResourceResponse extendEndDate(ExtendEndDateCommand command) {
+		long id = command.id();
+		Employee employee = employees.findDetailedById(id).orElseThrow(() -> new NotFoundException(id));
+		// Checked first: a resource extended by someone else meanwhile is a concurrent change
+		if (command.version() != null && !command.version().equals(employee.getVersion())) {
+			throw concurrentModification(employee);
+		}
+		if (ResourceRequestValidator.TERMINATED.equals(employee.getStatus().getCode())
+				|| !queries.isPendingConfirmation(id)) {
+			throw new ApiException(ErrorCode.NOT_PENDING_CONFIRMATION, List.of(), Map.of());
+		}
+		validator.validateExtension(command);
+		Before before = before(employee);
+		employee.setProjectEndDate(command.indefinite() ? null : command.endDate());
+		return saveAndAudit(employee, before, command.actor());
+	}
+
+	/**
+	 * Sets the Talent Review result of a resource from its latest evaluation (SCRUM-249 CA-04), audited like
+	 * an edit. Runs in the caller's transaction, so if the evaluation is not saved this change is not either.
+	 * <p>
+	 * There is no version to compare: the evaluation form does not read the record. A save of the record
+	 * between the load and the write still gives a conflict. The value is not checked here: the caller
+	 * validated it against the catalog. The same value as before saves nothing and leaves no audit row.
+	 *
+	 * @param id the resource
+	 * @param talentReviewId the Talent Review result to set
+	 * @param actor who logged the evaluation
+	 * @throws NotFoundException if the resource does not exist
+	 * @throws ApiException {@link ErrorCode#CONCURRENT_MODIFICATION} if someone saved the record meanwhile
+	 */
+	@Transactional
+	public void updateTalentReview(long id, short talentReviewId, String actor) {
+		Employee employee = employees.findDetailedById(id).orElseThrow(() -> new NotFoundException(id));
+		Before before = before(employee);
+		employee.setTalentReviewId(talentReviewId);
+		saveAndAudit(employee, before, actor);
+	}
+
+	/** What an edit needs to know from before the change: the audited values, the role and the hire date. */
+	private record Before(Map<String, String> audit, RoleSnapshot role, LocalDate hireDate) {
+	}
+
+	private Before before(Employee employee) {
+		return new Before(mapper.auditValues(employee), mapper.roleOf(employee), employee.getHireDate());
+	}
+
+	/**
+	 * Saves the changed employee, audits every field that changed against the values before the
+	 * change, writes the role-change entry if the role or level changed, and builds the response.
+	 * Without changes nothing is audited or written and the last actor is kept. Everything is saved in the
+	 * caller's transaction: if the entry cannot be written, the change is not saved either.
+	 */
+	private ResourceResponse saveAndAudit(Employee employee, Before before, String actor) {
+		long id = employee.getId();
 		save(employee);
 		// Loads what the database set: the new version, generated columns and the related catalogs
 		employees.refresh(employee);
-		int changes = audit.recordChanges(ResourceQueryService.AUDIT_ENTITY, id, before, mapper.auditValues(employee),
-				command.actor());
-		String updatedBy = changes > 0 ? command.actor()
-				: audit.findLastActor(ResourceQueryService.AUDIT_ENTITY, id).orElse(null);
-		log.info("Resource {} updated, {} field(s) changed", id, changes);
-		return mapper.toResponse(employee, queries.situationOf(id), updatedBy);
+		int changes = audit.recordChanges(ResourceQueryService.AUDIT_ENTITY, id, before.audit(),
+				mapper.auditValues(employee), actor);
+		if (changes > 0) {
+			roleHistory.recordRoleChange(id, before.role(), mapper.roleOf(employee), actor);
+			if (!Objects.equals(before.hireDate(), employee.getHireDate())) {
+				roleHistory.moveInitialRole(id, employee.getHireDate());
+			}
+		}
+		String updatedBy = changes > 0 ? actor : audit.findLastActor(ResourceQueryService.AUDIT_ENTITY, id).orElse(null);
+		log.info("Resource {} saved, {} field(s) changed", id, changes);
+		return mapper.toResponse(employee, queries.situationOf(id), updatedBy, queries.collaboratorsOf(id));
 	}
 
 	/**

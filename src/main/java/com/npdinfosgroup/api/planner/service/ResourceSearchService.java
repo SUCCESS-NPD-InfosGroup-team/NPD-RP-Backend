@@ -14,16 +14,20 @@ import java.util.Set;
 import java.util.stream.Collectors;
 
 import com.npdinfosgroup.api.planner.dto.request.ResourceSearchCriteria;
+import com.npdinfosgroup.api.planner.dto.response.AssignmentEndingResource;
 import com.npdinfosgroup.api.planner.dto.response.CodeLabel;
 import com.npdinfosgroup.api.planner.dto.response.IdName;
+import com.npdinfosgroup.api.planner.dto.response.ProbationEndingResource;
 import com.npdinfosgroup.api.planner.dto.response.ResourceGroupResponse;
 import com.npdinfosgroup.api.planner.dto.response.ResourceListItemResponse;
 import com.npdinfosgroup.api.planner.dto.response.ResourceSearchResponse;
 import com.npdinfosgroup.api.planner.persistence.entity.RosterEntry;
 import com.npdinfosgroup.api.planner.persistence.query.EmployeeVersion;
+import com.npdinfosgroup.api.planner.persistence.query.RosterGroup;
 import com.npdinfosgroup.api.planner.persistence.query.RosterEntrySpecifications;
 import com.npdinfosgroup.api.planner.persistence.repository.EmployeeRepository;
 import com.npdinfosgroup.api.planner.persistence.repository.RosterEntryRepository;
+import com.npdinfosgroup.api.planner.service.validator.ResourceRequestValidator;
 import com.npdinfosgroup.api.shared.dto.PageInfo;
 import com.npdinfosgroup.api.shared.exception.FieldErrorCode;
 import com.npdinfosgroup.api.shared.exception.FieldProblem;
@@ -51,7 +55,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class ResourceSearchService {
 
 	/** Situations calculated by {@code resource_v}. */
-	static final Set<String> SITUATIONS = Set.of("ASIGNADO", "PENDIENTE_CONFIRMACION", "SIN_PROYECTO");
+	static final Set<String> SITUATIONS = Set.of("ASIGNADO", "PENDIENTE_CONFIRMACION", "SIN_PROYECTO", "LIDER_NPD");
 
 	private static final String GROUP_NOT_SPECIFIED = "NOT_SPECIFIED";
 
@@ -59,12 +63,27 @@ public class ResourceSearchService {
 
 	private static final String GROUP_PROJECT = "PROJECT";
 
+	private static final String GROUP_NPD_LEAD = "NPD_LEAD";
+
+	/** {@code resource_v.roster_group} of the NPD leads without project (V15). */
+	private static final int NPD_LEAD_GROUP = 3;
+
 	/** Scope of the field messages of the search ({@code validation.resourceSearch.<field>.<CODE>}). */
 	private static final String MESSAGE_SCOPE = "resourceSearch";
 
 	private static final Sort ROSTER_ORDER = Sort.by(Order.asc("rosterGroup"), Order.asc("contractEndDate").nullsLast(),
 			Order.asc("clientName"), Order.asc("projectName"), Order.asc("projectId"),
 			Order.asc("projectEndDate").nullsLast(), Order.asc("fullName"), Order.asc("id"));
+
+	/** People whose probation is ending: soonest day 90 first, then by name. */
+	private static final Sort PROBATION_ORDER = Sort.by("probationEndDate", "fullName", "id");
+
+	/** Assignments ending: soonest end first, then by client, project and name. */
+	private static final Sort ASSIGNMENT_END_ORDER = Sort.by("projectEndDate", "clientName", "projectName", "fullName",
+			"id");
+
+	/** Status of the people who left (Baja), who get no probation notice nor assignment end reminder. */
+	private static final String TERMINATED = ResourceRequestValidator.TERMINATED;
 
 	private final RosterEntryRepository roster;
 
@@ -119,6 +138,45 @@ public class ResourceSearchService {
 			.toList();
 		return new ResourceSearchResponse(items, groups(page.getContent(), filters),
 				new PageInfo(page.getNumber(), page.getSize(), page.getTotalElements(), page.getTotalPages()));
+	}
+
+	/**
+	 * The people on probation, not on Baja, whose day 90 is between two days, both included, for the
+	 * probation end notice to Operations (SCRUM-243). Those on Licencia are included: they are still
+	 * employed and their evaluation is still due. The days are given by the caller, not read from the
+	 * clock, so a manual run can work as if it were another day.
+	 *
+	 * @param from first day, usually the day of the run
+	 * @param to last day
+	 * @return the people, soonest day 90 first, then by name; client, project and lead may be {@code null}
+	 */
+	@Transactional(readOnly = true)
+	public List<ProbationEndingResource> probationEndingBetween(LocalDate from, LocalDate to) {
+		return roster.findAll(RosterEntrySpecifications.probationEndingBetween(from, to, TERMINATED), PROBATION_ORDER)
+			.stream()
+			.map(row -> new ProbationEndingResource(row.getId(), row.getEmployeeCode(), row.getFullName(),
+					row.getClientName(), row.getProjectName(), row.getLeaderName(), row.getProbationEndDate()))
+			.toList();
+	}
+
+	/**
+	 * The assignments in an active project, of people not on Baja, whose end date in the project is
+	 * between two days, both included, for the assignment end reminder to Customer Success (SCRUM-244).
+	 * Indefinite assignments have no end date and are left out; people on Licencia are included. The days
+	 * are given by the caller, not read from the clock, so a manual run can work as if it were another day.
+	 *
+	 * @param from first day, usually the day of the run
+	 * @param to last day
+	 * @return the assignments by end date, then client, project and name; the lead may be {@code null}
+	 */
+	@Transactional(readOnly = true)
+	public List<AssignmentEndingResource> assignmentsEndingBetween(LocalDate from, LocalDate to) {
+		return roster.findAll(RosterEntrySpecifications.assignmentsEndingBetween(from, to, TERMINATED), ASSIGNMENT_END_ORDER)
+			.stream()
+			.map(row -> new AssignmentEndingResource(row.getId(), row.getEmployeeCode(), row.getFullName(),
+					row.getClientId(), row.getClientName(), row.getProjectId(), row.getProjectName(), row.getLeaderName(),
+					row.getProjectEndDate()))
+			.toList();
 	}
 
 	/**
@@ -191,7 +249,7 @@ public class ResourceSearchService {
 				new CodeLabel(row.getStatusCode(), row.getStatusName()),
 				new CodeLabel(row.getSituation(), messages.getMessage("resource.situation." + row.getSituation(), null,
 						row.getSituation(), LocaleContextHolder.getLocale())),
-				row.getHireDate(), row.isOnProbation(), row.getProbationEndDate(), row.getProjectId(),
+				row.isNpdLead(), row.getHireDate(), row.isOnProbation(), row.getProbationEndDate(), row.getProjectId(),
 				hasProject ? row.getAssignmentStartDate() : null, end, hasProject && end == null,
 				end == null ? null : ChronoUnit.DAYS.between(today, end),
 				hasProject ? new IdName(row.getProjectId(), row.getProjectName()) : null, client(row),
@@ -211,17 +269,24 @@ public class ResourceSearchService {
 		if (rows.isEmpty()) {
 			return List.of();
 		}
-		Map<Long, RosterEntry> firstOfGroup = new LinkedHashMap<>();
-		rows.forEach(row -> firstOfGroup.putIfAbsent(row.getProjectId(), row));
-		Map<Long, Long> totals = roster.countByGroup(filters);
+		Map<RosterGroup, RosterEntry> firstOfGroup = new LinkedHashMap<>();
+		rows.forEach(row -> firstOfGroup.putIfAbsent(groupOf(row), row));
+		Map<RosterGroup, Long> totals = roster.countByGroup(filters);
 		return firstOfGroup.values()
 			.stream()
 			.map(row -> new ResourceGroupResponse(groupType(row), row.getProjectId(), row.getProjectName(),
-					client(row), row.getContractEndDate(), totals.getOrDefault(row.getProjectId(), 0L)))
+					client(row), row.getContractEndDate(), totals.getOrDefault(groupOf(row), 0L)))
 			.toList();
 	}
 
+	private static RosterGroup groupOf(RosterEntry row) {
+		return new RosterGroup(row.getRosterGroup(), row.getProjectId());
+	}
+
 	private static String groupType(RosterEntry row) {
+		if (row.getRosterGroup() == NPD_LEAD_GROUP) {
+			return GROUP_NPD_LEAD;
+		}
 		if (row.getProjectId() == null) {
 			return GROUP_NO_PROJECT;
 		}

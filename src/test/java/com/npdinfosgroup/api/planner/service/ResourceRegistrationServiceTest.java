@@ -2,15 +2,19 @@ package com.npdinfosgroup.api.planner.service;
 
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.sql.SQLException;
 import java.time.LocalDate;
 
 import com.npdinfosgroup.api.history.service.AuditService;
+import com.npdinfosgroup.api.history.service.RoleHistoryService;
 import com.npdinfosgroup.api.planner.dto.request.RegisterResourceCommand;
 import com.npdinfosgroup.api.planner.dto.request.RegisterResourceRequest;
+import com.npdinfosgroup.api.planner.persistence.entity.Employee;
 import com.npdinfosgroup.api.planner.persistence.repository.EmployeeRepository;
 import com.npdinfosgroup.api.planner.service.mapper.ResourceMapper;
 import com.npdinfosgroup.api.planner.service.validator.ResourceRequestValidator;
@@ -30,8 +34,10 @@ class ResourceRegistrationServiceTest {
 
 	private final EmployeeRepository employees = mock();
 
+	private final RoleHistoryService roleHistory = mock();
+
 	private final ResourceRegistrationService service = new ResourceRegistrationService(validator, employees,
-			mock(ResourceQueryService.class), mock(AuditService.class), mock(ResourceMapper.class));
+			mock(ResourceQueryService.class), mock(AuditService.class), mock(ResourceMapper.class), roleHistory);
 
 	private final RegisterResourceCommand command = new RegisterResourceCommand(new RegisterResourceRequest("1045",
 			"Ana Torres", null, null, 1L, null, null, (short) 1, (short) 1, null, LocalDate.of(2026, 8, 3), false, "ACTIVO",
@@ -62,6 +68,20 @@ class ResourceRegistrationServiceTest {
 		when(employees.saveAndFlush(any())).thenThrow(failure);
 
 		assertThatThrownBy(() -> service.register(command)).isSameAs(failure);
+	}
+
+	/** A registered person gets the initial role of the history, on the hire date and by the same user. */
+	@Test
+	void writesTheInitialRole() {
+		when(employees.saveAndFlush(any())).thenAnswer(call -> {
+			Employee saved = call.getArgument(0);
+			saved.setId(9L);
+			return saved;
+		});
+
+		service.register(command);
+
+		verify(roleHistory).recordInitialRole(eq(9L), eq(LocalDate.of(2026, 8, 3)), any(), eq("mperez"));
 	}
 
 }

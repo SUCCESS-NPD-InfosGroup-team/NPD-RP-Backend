@@ -44,6 +44,15 @@ public interface EmployeeRepository extends JpaRepository<Employee, Long>, Emplo
 	Optional<Employee> findFirstByEmailIgnoreCase(String email);
 
 	/**
+	 * How many employees have a lead, except those with a status (Baja).
+	 *
+	 * @param leaderId employee id of the lead
+	 * @param statusCode status code of the employees left out
+	 * @return the number of employees
+	 */
+	long countByLeaderIdAndStatus_CodeNot(Long leaderId, String statusCode);
+
+	/**
 	 * Employee with an employee number other than the given one, for the edit of that employee.
 	 *
 	 * @param code employee number
@@ -137,12 +146,12 @@ public interface EmployeeRepository extends JpaRepository<Employee, Long>, Emplo
 
 	/**
 	 * How many employees with a status have no project, for the «Colaboradores sin proyecto» KPI of
-	 * the Projects module.
+	 * the Projects module. NPD leads are not collaborators «Sin proyecto» (SCRUM-242).
 	 *
 	 * @param statusCode status code of the employees counted (Activo)
 	 * @return the number of employees
 	 */
-	@Query("SELECT count(e) FROM Employee e WHERE e.projectId IS NULL AND e.status.code = :statusCode")
+	@Query("SELECT count(e) FROM Employee e WHERE e.projectId IS NULL AND e.isNpdLead = false AND e.status.code = :statusCode")
 	long countWithoutProject(@Param("statusCode") String statusCode);
 
 	/**
@@ -152,6 +161,24 @@ public interface EmployeeRepository extends JpaRepository<Employee, Long>, Emplo
 	 * @return the number of employees
 	 */
 	long countByStatus_Code(String statusCode);
+
+	/**
+	 * How many employees do not have a status, for the «Recursos activos» card of the Tablero
+	 * (SCRUM-256): everyone not on Baja, with or without a project.
+	 *
+	 * @param excludedStatus status code of the employees left out (Baja)
+	 * @return the number of employees
+	 */
+	long countByStatus_CodeNot(String excludedStatus);
+
+	/**
+	 * How many employees without a role in the client do not have a status, for the «Rol no
+	 * especificado» card of the Tablero (SCRUM-256).
+	 *
+	 * @param excludedStatus status code of the employees left out (Baja)
+	 * @return the number of employees
+	 */
+	long countByClientRoleIdIsNullAndStatus_CodeNot(String excludedStatus);
 
 	/**
 	 * The employee records of some NPD lead users, each with how many collaborators still have them as

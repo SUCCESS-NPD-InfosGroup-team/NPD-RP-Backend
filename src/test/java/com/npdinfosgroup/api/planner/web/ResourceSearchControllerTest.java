@@ -278,6 +278,30 @@ class ResourceSearchControllerTest {
 			.jsonPath("$.items[0].version").isEqualTo(4);
 	}
 
+	/**
+	 * SCRUM-242: an NPD lead without project has the situation LIDER_NPD and a group of their own at the
+	 * end, so «Sin proyecto» and its total keep only the collaborators.
+	 */
+	@Test
+	void groupsTheNpdLeadsWithoutProjectApart() {
+		insertEmployee("1124", "Marisol Herrera", "ACTIVO", null, null, null, 3, LocalDate.of(2018, 3, 12), null, false);
+		jdbc.sql("UPDATE employee SET is_npd_lead = true WHERE code IN ('1124', '755')").update();
+
+		search("", "guest").expectStatus()
+			.isOk()
+			.expectBody()
+			.jsonPath("$.items[8].name").isEqualTo("Marisol Herrera")
+			.jsonPath("$.items[8].situation.code").isEqualTo("LIDER_NPD")
+			.jsonPath("$.items[8].situation.label").isEqualTo("Líder NPD")
+			.jsonPath("$.items[8].npdLead").isEqualTo(true)
+			.jsonPath("$.items[5].npdLead").isEqualTo(true)
+			.jsonPath("$.groups[*].type")
+			.isEqualTo(List.of("NOT_SPECIFIED", "NO_PROJECT", "PROJECT", "PROJECT", "PROJECT", "NPD_LEAD"))
+			.jsonPath("$.groups[*].total").isEqualTo(List.of(1, 2, 3, 1, 1, 1));
+		expectNames("?situation=SIN_PROYECTO", "Pedro Salida", "Rocío Batista");
+		expectNames("?situation=lider_npd", "Marisol Herrera");
+	}
+
 	private void expectNames(String query, String... names) {
 		search(query, "guest").expectStatus().isOk().expectBody().jsonPath("$.items[*].name").isEqualTo(List.of(names));
 	}

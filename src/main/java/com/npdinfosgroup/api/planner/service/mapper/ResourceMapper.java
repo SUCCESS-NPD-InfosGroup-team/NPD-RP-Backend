@@ -10,6 +10,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 
+import com.npdinfosgroup.api.history.dto.RoleSnapshot;
 import com.npdinfosgroup.api.planner.dto.response.AssignmentProjectResponse;
 import com.npdinfosgroup.api.planner.dto.response.AssignmentResponse;
 import com.npdinfosgroup.api.planner.dto.response.CodeLabel;
@@ -57,9 +58,10 @@ public class ResourceMapper {
 	 * @param view its row of {@code resource_v}, with the calculated situation and assignment start; null
 	 *        when only the stored values matter (the audit)
 	 * @param updatedBy who changed it last through the API, if anyone
+	 * @param collaborators employees who have it as lead, Baja excluded
 	 * @return the response
 	 */
-	public ResourceResponse toResponse(Employee employee, ResourceSituation view, String updatedBy) {
+	public ResourceResponse toResponse(Employee employee, ResourceSituation view, String updatedBy, long collaborators) {
 		Locale locale = LocaleContextHolder.getLocale();
 		String situation = view == null ? null : view.getSituation();
 		List<String> fieldsToFix = new ArrayList<>();
@@ -74,7 +76,7 @@ public class ResourceMapper {
 				idName(employee.getBusinessUnit()), idName(employee.getWorkModality()), idName(employee.getGender()),
 				idName(employee.getTalentReview()), employee.getHireDate(), employee.isOnProbation(),
 				employee.getProbationEndDate(), employee.getVacationMonth(),
-				new CodeLabel(employee.getStatus().getCode(), employee.getStatus().getName()),
+				new CodeLabel(employee.getStatus().getCode(), employee.getStatus().getName()), employee.isNpdLead(), collaborators,
 				new CodeLabel(situation, messages.getMessage("resource.situation." + situation, null, situation, locale)),
 				assignment(employee, view == null ? null : view.getAssignmentStartDate()), termination(employee), List.copyOf(fieldsToFix), employee.getVersion(),
 				employee.getUpdatedAt(), updatedBy);
@@ -105,6 +107,9 @@ public class ResourceMapper {
 		values.put("onProbation", messages.getMessage(resource.onProbation() ? "audit.value.yes" : "audit.value.no",
 				null, LocaleContextHolder.getLocale()));
 		values.put("status", resource.status().label());
+		// Only a marked lead has the value, so marking and unmarking read as a field set and cleared
+		values.put("npdLead", resource.npdLead() ? messages.getMessage("audit.value.yes", null,
+				LocaleContextHolder.getLocale()) : null);
 		AssignmentResponse assignment = resource.assignment();
 		if (assignment != null) {
 			values.put("assignment.client", name(assignment.client()));
@@ -135,7 +140,22 @@ public class ResourceMapper {
 	 * @return the values, in form order
 	 */
 	public Map<String, String> auditValues(Employee employee) {
-		return auditValues(toResponse(employee, null, null));
+		return auditValues(toResponse(employee, null, null, 0));
+	}
+
+	/**
+	 * The role and level of a stored person, with the client and project they are on as text, for the
+	 * role history. The role is the one at the client; without project it is empty, and so are the client
+	 * and project.
+	 *
+	 * @param employee the person, with its project and role loaded
+	 * @return the snapshot
+	 */
+	public RoleSnapshot roleOf(Employee employee) {
+		Project project = employee.getProject();
+		return new RoleSnapshot(employee.getClientRole() == null ? null : employee.getClientRole().getName(),
+				employee.getLevel(), project == null ? null : project.getClient().getName(),
+				project == null ? null : project.getName());
 	}
 
 	private AssignmentResponse assignment(Employee employee, LocalDate startDate) {
@@ -150,7 +170,7 @@ public class ResourceMapper {
 				leader == null ? null : new IdName(leader.getId(), leader.getFullName()),
 				idName(employee.getClientRole()), idName(employee.getEquipmentProvider()),
 				end, end == null, employee.getClientContactEmail(), leader == null ? null : leader.getCode(), startDate,
-				end == null ? null : ChronoUnit.DAYS.between(LocalDate.now(clock), end));
+				end == null ? null : ChronoUnit.DAYS.between(LocalDate.now(clock), end), leader == null || leader.isNpdLead());
 	}
 
 	private static TerminationResponse termination(Employee employee) {

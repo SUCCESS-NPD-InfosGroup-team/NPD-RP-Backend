@@ -1,6 +1,7 @@
 package com.npdinfosgroup.api.history.persistence.repository;
 
 import java.time.Instant;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
@@ -63,5 +64,22 @@ public interface AuditEntryRepository extends JpaRepository<AuditEntry, Long>, J
 	 */
 	@Query("select distinct e.field from AuditEntry e where e.entityType = :entityType and e.entityId = :entityId and e.action = 'UPDATE'")
 	List<String> findEditedFields(@Param("entityType") String entityType, @Param("entityId") Long entityId);
+
+	/**
+	 * The rows of some fields of a table saved in a period, for the departures of the monthly report
+	 * (SCRUM-265 design, Decision 1). Rows of one change share their moment, so they come together.
+	 *
+	 * @param entityType audited table
+	 * @param fields field names
+	 * @param from start of the period, included
+	 * @param to end of the period, excluded
+	 * @return the rows, by moment, record and order of writing
+	 */
+	@Query("""
+			select e from AuditEntry e
+			where e.entityType = :entityType and e.field in :fields and e.occurredAt >= :from and e.occurredAt < :to
+			order by e.occurredAt, e.entityId, e.id""")
+	List<AuditEntry> findFieldChanges(@Param("entityType") String entityType, @Param("fields") Collection<String> fields,
+			@Param("from") Instant from, @Param("to") Instant to);
 
 }

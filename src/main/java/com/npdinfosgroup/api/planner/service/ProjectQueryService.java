@@ -11,6 +11,7 @@ import java.util.stream.Collectors;
 import com.npdinfosgroup.api.planner.dto.request.ContractEndFilter;
 import com.npdinfosgroup.api.planner.dto.request.ProjectSearchCriteria;
 import com.npdinfosgroup.api.planner.dto.response.ClientResponse;
+import com.npdinfosgroup.api.planner.dto.response.ContractEndingProject;
 import com.npdinfosgroup.api.planner.dto.response.IdName;
 import com.npdinfosgroup.api.planner.dto.response.ItemsResponse;
 import com.npdinfosgroup.api.planner.dto.response.ProjectKpisResponse;
@@ -22,6 +23,7 @@ import com.npdinfosgroup.api.planner.persistence.query.ProjectLead;
 import com.npdinfosgroup.api.planner.persistence.query.ProjectSummarySpecifications;
 import com.npdinfosgroup.api.planner.persistence.repository.ClientRepository;
 import com.npdinfosgroup.api.planner.persistence.repository.EmployeeRepository;
+import com.npdinfosgroup.api.planner.persistence.repository.ProjectRepository;
 import com.npdinfosgroup.api.planner.persistence.repository.ProjectSummaryRepository;
 import com.npdinfosgroup.api.planner.service.validator.ResourceRequestValidator;
 import com.npdinfosgroup.api.shared.dto.PageInfo;
@@ -49,6 +51,9 @@ public class ProjectQueryService {
 	/** The list goes grouped by client, so it is always ordered by client and then by project. */
 	private static final Sort LIST_ORDER = Sort.by("clientName", "name", "id");
 
+	/** Projects whose contract is ending: soonest first, then by client and project. */
+	private static final Sort CONTRACT_END_ORDER = Sort.by("contractEndDate", "clientName", "name", "id");
+
 	/** Days to the client contract end at which a project is "ending soon" and "D-N" goes red. */
 	static final int CONTRACT_END_SOON_DAYS = 30;
 
@@ -62,6 +67,8 @@ public class ProjectQueryService {
 
 	private final ProjectSummaryRepository projectSummaries;
 
+	private final ProjectRepository projects;
+
 	private final EmployeeRepository employees;
 
 	private final Clock clock;
@@ -71,13 +78,15 @@ public class ProjectQueryService {
 	 *
 	 * @param clients checks that the client exists
 	 * @param projectSummaries projects with their team counts
+	 * @param projects the stored projects, for the count of the active ones
 	 * @param employees gives the NPD leads of each project
 	 * @param clock gives today for the days to the contract end
 	 */
 	ProjectQueryService(ClientRepository clients, ProjectSummaryRepository projectSummaries,
-			EmployeeRepository employees, Clock clock) {
+			ProjectRepository projects, EmployeeRepository employees, Clock clock) {
 		this.clients = clients;
 		this.projectSummaries = projectSummaries;
+		this.projects = projects;
 		this.employees = employees;
 		this.clock = clock;
 	}
@@ -135,6 +144,17 @@ public class ProjectQueryService {
 	}
 
 	/**
+	 * How many projects are active, with or without a team, for the «Clientes» card of the Tablero
+	 * (SCRUM-256): the same projects as the «Proyectos» KPI of the projects list without filters.
+	 *
+	 * @return the number of active projects
+	 */
+	@Transactional(readOnly = true)
+	public long countActive() {
+		return projects.countByActiveTrue();
+	}
+
+	/**
 	 * A project with its client and the same team figures as its row in the list (team size, «N por
 	 * confirmar», indefinite, next end and NPD leads), for the header of the project detail.
 	 *
@@ -172,6 +192,26 @@ public class ProjectQueryService {
 			.stream()
 			.map(p -> new ProjectOptionResponse(p.getId(), p.getName(), p.getTeamSize(), p.getContractEndDate()))
 			.toList());
+	}
+
+	/**
+	 * The active projects whose client contract ends between two days, both included, for the client
+	 * contract end notice to Sales (SCRUM-194). Projects without a contract end are left out. The days are
+	 * given by the caller, not read from the clock, so a manual run can work as if it were another day.
+	 *
+	 * @param from first day, usually the day of the run
+	 * @param to last day
+	 * @return the projects, soonest contract end first, then by client and project
+	 */
+	@Transactional(readOnly = true)
+	public List<ContractEndingProject> contractsEndingBetween(LocalDate from, LocalDate to) {
+		Specification<ProjectSummary> filter = Specification.allOf(ProjectSummarySpecifications.active(),
+				ProjectSummarySpecifications.contractEndingBetween(from, to));
+		return projectSummaries.findAll(filter, CONTRACT_END_ORDER)
+			.stream()
+			.map(p -> new ContractEndingProject(p.getId(), p.getClientName(), p.getName(), p.getContractEndDate(),
+					countOf(p.getTeamSize())))
+			.toList();
 	}
 
 	/**

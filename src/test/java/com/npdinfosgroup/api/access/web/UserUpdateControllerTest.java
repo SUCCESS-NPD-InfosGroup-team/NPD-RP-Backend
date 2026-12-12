@@ -62,76 +62,52 @@ class UserUpdateControllerTest {
 		jdbc.sql("DELETE FROM job_position WHERE name = 'UU Posicion'").update();
 	}
 
-	/** CA-10, CA-11, HU-11 CA-04: new record, renamed with the user, Baja with collaborators, back to Activo. */
+	/**
+	 * SCRUM-242 CA-U1 to CA-U3: an NPD lead user created before keeps the role and is renamed with their
+	 * record; leaving the role unlinks the record and leaves it as it is (Activo, still marked, with its
+	 * collaborators); nobody is changed back to NPD lead.
+	 */
 	@Test
-	void changesToAndFromNpdLead() {
+	void keepsOrLeavesTheNpdLeadRoleButNeverGivesIt() {
 		long positionId = insertPosition();
-		User ana = insert("Ana Ríos", "customer-success", "ACTIVE");
-
-		put(ana.id(), Map.of("version", 0, "fullName", "Ana Ríos", "role", "npd-leader", "employee",
-				employee("UU-1", positionId)))
-			.expectStatus()
-			.isOk()
-			.expectBody()
-			.jsonPath("$.role").isEqualTo("npd-leader")
-			.jsonPath("$.employee.employeeNumber").isEqualTo("UU-1")
-			.jsonPath("$.employee.status").isEqualTo("ACTIVO")
-			.jsonPath("$.employee.collaborators").isEqualTo(0);
-		long employeeId = jdbc.sql("SELECT employee_id FROM app_user WHERE id = :id").param("id", ana.id())
+		insertEmployee("UU-1", positionId, null);
+		long employeeId = jdbc.sql("UPDATE employee SET is_npd_lead = true WHERE code = 'UU-1' RETURNING id")
 			.query(Long.class)
 			.single();
-		assertThat(jdbc.sql("SELECT full_name || ' ' || email || ' ' || is_npd_lead FROM employee WHERE id = :id")
-			.param("id", employeeId).query(String.class).single()).isEqualTo("Ana Ríos ana.rios@example.com true");
-
-		put(ana.id(), Map.of("version", 1, "fullName", "Ana María Ríos", "role", "npd-leader")).expectStatus().isOk();
-		assertThat(jdbc.sql("SELECT full_name FROM employee WHERE id = :id").param("id", employeeId)
-			.query(String.class).single()).isEqualTo("Ana María Ríos");
-
 		insertEmployee("UU-2", positionId, employeeId);
-		put(ana.id(), Map.of("version", 2, "fullName", "Ana María Ríos", "role", "guest")).expectStatus()
+		User ana = insert("Ana Ríos", "npd-leader", "ACTIVE");
+		jdbc.sql("UPDATE app_user SET employee_id = :employee WHERE id = :id")
+			.param("employee", employeeId)
+			.param("id", ana.id())
+			.update();
+
+		put(ana.id(), Map.of("version", 0, "fullName", "Ana María Ríos", "role", "npd-leader")).expectStatus().isOk();
+		assertThat(employeeValues(employeeId)).isEqualTo("Ana María Ríos ACTIVO true");
+
+		put(ana.id(), Map.of("version", 1, "fullName", "Ana María Ríos", "role", "guest")).expectStatus()
 			.isOk()
 			.expectBody()
-			.jsonPath("$.employee.id").isEqualTo(Math.toIntExact(employeeId))
-			.jsonPath("$.employee.status").isEqualTo("BAJA")
-			.jsonPath("$.employee.collaborators").isEqualTo(1);
+			.jsonPath("$.role").isEqualTo("guest")
+			.jsonPath("$.employee").doesNotExist();
+		assertThat(employeeValues(employeeId)).isEqualTo("Ana María Ríos ACTIVO true");
+		assertThat(jdbc.sql("SELECT leader_id FROM employee WHERE code = 'UU-2'").query(Long.class).single())
+			.isEqualTo(employeeId);
 
-		put(ana.id(), Map.of("version", 3, "fullName", "Ana María Ríos", "role", "npd-leader")).expectStatus()
-			.isOk()
-			.expectBody()
-			.jsonPath("$.employee.status").isEqualTo("ACTIVO");
-		assertThat(jdbc.sql("SELECT count(*) FROM employee WHERE email = 'ana.rios@example.com'").query(Long.class)
-			.single()).isEqualTo(1);
-	}
-
-	/** CA-10: employee errors come with the user's; Keycloak failing leaves no employee record. */
-	@Test
-	void savesTheEmployeeRecordOnlyWithTheRole() {
-		long positionId = insertPosition();
-		insertEmployee("UU-9", positionId, null);
-		User ana = insert("Ana Ríos", "guest", "ACTIVE");
-
-		put(ana.id(), Map.of("version", 0, "fullName", " ", "role", "npd-leader", "employee",
-				employee("UU-9", positionId)))
-			.expectStatus()
+		put(ana.id(), Map.of("version", 2, "fullName", "Ana María Ríos", "role", "npd-leader")).expectStatus()
 			.isBadRequest()
 			.expectBody()
-			.jsonPath("$.errors[*].field").value(List.class,
-					fields -> assertThat(fields).containsExactlyInAnyOrder("fullName", "employee.employeeNumber"))
-			.jsonPath("$.errors[?(@.field == 'employee.employeeNumber')].code").isEqualTo(List.of("EMPLOYEE_NUMBER_TAKEN"));
-
-		doThrow(new IdentityProviderUnavailableException(new RuntimeException())).when(keycloak)
-			.replaceRealmRole(any(), any());
-		put(ana.id(), Map.of("version", 0, "fullName", "Ana Ríos", "role", "npd-leader", "employee",
-				employee("UU-1", positionId)))
-			.expectStatus()
-			.isEqualTo(503);
-		assertThat(jdbc.sql("SELECT count(*) FROM employee WHERE code = 'UU-1'").query(Long.class).single()).isZero();
+			.jsonPath("$.errors[0].field").isEqualTo("role")
+			.jsonPath("$.errors[0].code").isEqualTo("ROLE_NOT_ASSIGNABLE");
 		assertThat(role(ana.id())).isEqualTo("guest");
 	}
 
-	private Map<String, Object> employee(String number, long positionId) {
-		return Map.of("employeeNumber", number, "genderId", catalogId("gender", "F"), "positionId", positionId,
-				"workModeId", catalogId("work_modality", "VIRTUAL"), "hireDate", "2026-03-03", "status", "ACTIVO");
+	private String employeeValues(long employeeId) {
+		return jdbc.sql("""
+				SELECT e.full_name || ' ' || s.code || ' ' || e.is_npd_lead
+				FROM employee e JOIN resource_status s ON s.id = e.status_id WHERE e.id = :id""")
+			.param("id", employeeId)
+			.query(String.class)
+			.single();
 	}
 
 	private long insertPosition() {
@@ -147,10 +123,6 @@ class UserUpdateControllerTest {
 			.param("position", positionId)
 			.param("lead", leaderId, Types.BIGINT)
 			.update();
-	}
-
-	private short catalogId(String table, String code) {
-		return jdbc.sql("SELECT id FROM " + table + " WHERE code = :code").param("code", code).query(Short.class).single();
 	}
 
 	/**
@@ -223,24 +195,6 @@ class UserUpdateControllerTest {
 			.jsonPath("$.errors[*].field").value(List.class,
 					fields -> assertThat(fields).containsExactlyInAnyOrder("version", "fullName", "role"))
 			.jsonPath("$.errors[?(@.field == 'fullName')].message").isEqualTo(List.of("Escribe el nombre completo."));
-		put(ana.id(), Map.of("version", 0, "fullName", "Ana Ríos", "role", "npd-leader")).expectStatus()
-			.isBadRequest()
-			.expectBody()
-			.jsonPath("$.errors[0].field").isEqualTo("employee")
-			.jsonPath("$.errors[0].message").isEqualTo("Completa los datos de empleado del líder NPD.");
-		verifyNoInteractions(keycloak);
-	}
-
-	/** CA-13: an NPD lead without employee record cannot be edited; its account must be deleted. */
-	@Test
-	void rejectsAnNpdLeadWithoutEmployeeRecord() {
-		User omar = insert("Omar Delgado", "npd-leader", "ACTIVE");
-
-		put(omar.id(), Map.of("version", 0, "fullName", "Omar D.", "role", "npd-leader")).expectStatus()
-			.isEqualTo(409)
-			.expectBody()
-			.jsonPath("$.code").isEqualTo("NPD_LEAD_WITHOUT_EMPLOYEE")
-			.jsonPath("$.detail").value(String.class, detail -> assertThat(detail).contains("omar.delgado@example.com"));
 		verifyNoInteractions(keycloak);
 	}
 
