@@ -17,8 +17,9 @@ import org.springframework.transaction.annotation.Transactional;
 
 /**
  * The figures of the Tablero: the "Recursos por cliente" chart and its four cards (SCRUM-256), and the
- * charts by status, situation and role (SCRUM-258), and the «Vencimientos próximos» panel (SCRUM-260). The data
- * belongs to {@code planner}, so every count comes from its services, never from its repositories.
+ * charts by status, situation and role (SCRUM-258), the «Vencimientos próximos» panel (SCRUM-260) and the
+ * «Distribución por género» chart (SCRUM-110), only totals per gender. The data belongs to
+ * {@code planner}, so every count comes from its services, never from its repositories.
  */
 @Service
 public class DashboardService {
@@ -32,7 +33,8 @@ public class DashboardService {
 	/**
 	 * Creates the service.
 	 *
-	 * @param resources the counts of collaborators, in total and per client, status, situation and role
+	 * @param resources the counts of collaborators, in total and per client, status, situation, role and
+	 * gender
 	 * @param projects the count of active projects
 	 * @param events the ends due in the next 30 days
 	 */
@@ -46,9 +48,9 @@ public class DashboardService {
 	 * The charts and the cards, calculated on each call from the current data (CA-04). One read-only
 	 * transaction, so every figure comes from the same snapshot.
 	 *
-	 * @return the indicators, the clients with collaborators, and the counts per status, situation and
-	 * role, and the ends due in the next 30 days, whose number is the «Vencen en 30 días» card; without
-	 * collaborators, no clients, roles nor ends and every number in 0 (CA-05)
+	 * @return the indicators, the clients with collaborators, and the counts per status, situation, role
+	 * and gender, and the ends due in the next 30 days, whose number is the «Vencen en 30 días» card;
+	 * without collaborators, no clients, roles nor ends and every number in 0 (CA-05)
 	 */
 	@Transactional(readOnly = true)
 	public DashboardSummaryResponse summary() {
@@ -71,11 +73,12 @@ public class DashboardService {
 			.map(role -> new RoleResources(role.id(), role.name(), role.resources()))
 			.toList();
 		return new DashboardSummaryResponse(indicators, clients, categories(resources.statusHeadcounts()),
-				categories(resources.situationHeadcounts()), roles, upcomingEnds);
+				categories(resources.situationHeadcounts()), roles, categories(resources.genderHeadcounts()),
+				upcomingEnds);
 	}
 
 	/**
-	 * The bars of a chart by status or by situation, in the order planner gives them.
+	 * The bars of a chart by status, situation or gender, in the order planner gives them.
 	 *
 	 * @param rows the counts from planner
 	 * @return one bar per category, with its code, label and count

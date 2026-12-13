@@ -1,5 +1,6 @@
 package com.npdinfosgroup.api.planner.service;
 
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
 import java.util.Locale;
@@ -19,6 +20,7 @@ import com.npdinfosgroup.api.planner.persistence.entity.ResourceSituation;
 import com.npdinfosgroup.api.planner.persistence.entity.RosterEntry;
 import com.npdinfosgroup.api.planner.persistence.query.CodeHeadcount;
 import com.npdinfosgroup.api.planner.persistence.repository.EmployeeRepository;
+import com.npdinfosgroup.api.planner.persistence.repository.GenderRepository;
 import com.npdinfosgroup.api.planner.persistence.repository.ResourceSituationRepository;
 import com.npdinfosgroup.api.planner.persistence.repository.ResourceStatusRepository;
 import com.npdinfosgroup.api.planner.persistence.repository.RosterEntryRepository;
@@ -42,6 +44,9 @@ public class ResourceQueryService {
 	/** The situations {@code resource_v} calculates, in the order of the «Recursos por situación» chart. */
 	static final List<String> SITUATIONS = List.of("ASIGNADO", "PENDIENTE_CONFIRMACION", "SIN_PROYECTO", "LIDER_NPD");
 
+	/** Code of the «No especificado» part of the gender chart: people without an active gender. */
+	static final String GENDER_NOT_SPECIFIED = "NO_ESPECIFICADO";
+
 	private final EmployeeRepository employees;
 
 	private final ResourceSituationRepository situations;
@@ -49,6 +54,8 @@ public class ResourceQueryService {
 	private final RosterEntryRepository roster;
 
 	private final ResourceStatusRepository statuses;
+
+	private final GenderRepository genders;
 
 	private final AuditService audit;
 
@@ -63,17 +70,19 @@ public class ResourceQueryService {
 	 * @param situations the situation calculated for each resource
 	 * @param roster the rows Recursos lists, for the counts per client, situation and role
 	 * @param statuses the Estado catalog, for the counts per status
+	 * @param genders the gender catalog, for the counts per gender
 	 * @param audit gives who changed the resource last
 	 * @param mapper builds the response
-	 * @param messages labels of the situations
+	 * @param messages labels of the situations and of the «No especificado» gender
 	 */
 	ResourceQueryService(EmployeeRepository employees, ResourceSituationRepository situations,
-			RosterEntryRepository roster, ResourceStatusRepository statuses, AuditService audit, ResourceMapper mapper,
-			MessageSource messages) {
+			RosterEntryRepository roster, ResourceStatusRepository statuses, GenderRepository genders,
+			AuditService audit, ResourceMapper mapper, MessageSource messages) {
 		this.employees = employees;
 		this.situations = situations;
 		this.roster = roster;
 		this.statuses = statuses;
+		this.genders = genders;
 		this.audit = audit;
 		this.mapper = mapper;
 		this.messages = messages;
@@ -205,6 +214,29 @@ public class ResourceQueryService {
 			.stream()
 			.map(row -> new RoleHeadcountResponse(row.roleId(), row.roleName(), row.resources()))
 			.toList();
+	}
+
+	/**
+	 * How many current collaborators each gender has, for the «Distribución por género» chart of the
+	 * Tablero (SCRUM-110). Baja is left out and Licencia counted. People without a gender, or with an
+	 * inactive one, are not dropped: they are the «No especificado» entry, so every entry adds up to
+	 * {@link #countCurrent()}.
+	 *
+	 * @return every active gender of the catalog in its order (F, M), 0 included, then «No especificado»,
+	 * also with 0 when nobody is there
+	 */
+	@Transactional(readOnly = true)
+	public List<CategoryHeadcountResponse> genderHeadcounts() {
+		List<CategoryHeadcountResponse> rows = new ArrayList<>(genders
+			.activeHeadcounts(ResourceRequestValidator.TERMINATED)
+			.stream()
+			.map(row -> new CategoryHeadcountResponse(row.code(), row.name(), row.resources()))
+			.toList());
+		String label = messages.getMessage("resource.gender." + GENDER_NOT_SPECIFIED, null, GENDER_NOT_SPECIFIED,
+				LocaleContextHolder.getLocale());
+		rows.add(new CategoryHeadcountResponse(GENDER_NOT_SPECIFIED, label,
+				employees.countWithoutActiveGender(ResourceRequestValidator.TERMINATED)));
+		return List.copyOf(rows);
 	}
 
 	/**

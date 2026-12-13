@@ -17,6 +17,7 @@ import com.npdinfosgroup.api.planner.persistence.query.ClientHeadcount;
 import com.npdinfosgroup.api.planner.persistence.query.CodeHeadcount;
 import com.npdinfosgroup.api.planner.persistence.query.RoleHeadcount;
 import com.npdinfosgroup.api.planner.persistence.repository.EmployeeRepository;
+import com.npdinfosgroup.api.planner.persistence.repository.GenderRepository;
 import com.npdinfosgroup.api.planner.persistence.repository.ResourceSituationRepository;
 import com.npdinfosgroup.api.planner.persistence.repository.ResourceStatusRepository;
 import com.npdinfosgroup.api.planner.persistence.repository.RosterEntryRepository;
@@ -26,8 +27,9 @@ import org.junit.jupiter.api.Test;
 import org.springframework.context.MessageSource;
 
 /**
- * The counts of the Tablero (SCRUM-256, SCRUM-258), without a database: Baja is the status left out,
- * each row keeps its order and values, and the four situations are always returned in their order.
+ * The counts of the Tablero (SCRUM-256, SCRUM-258, SCRUM-110), without a database: Baja is the status left
+ * out, each row keeps its order and values, the four situations are always returned in their order, and
+ * the genders always end with «No especificado».
  */
 class ResourceQueryServiceTest {
 
@@ -36,6 +38,8 @@ class ResourceQueryServiceTest {
 	private RosterEntryRepository roster;
 
 	private ResourceStatusRepository statuses;
+
+	private GenderRepository genders;
 
 	private MessageSource messages;
 
@@ -47,9 +51,10 @@ class ResourceQueryServiceTest {
 		employees = mock(EmployeeRepository.class);
 		roster = mock(RosterEntryRepository.class);
 		statuses = mock(ResourceStatusRepository.class);
+		genders = mock(GenderRepository.class);
 		messages = mock(MessageSource.class);
 		service = new ResourceQueryService(employees, mock(ResourceSituationRepository.class), roster, statuses,
-				mock(AuditService.class), mock(ResourceMapper.class), messages);
+				genders, mock(AuditService.class), mock(ResourceMapper.class), messages);
 	}
 
 	/** Each client keeps its id, name, internal flag, count and order. */
@@ -118,6 +123,28 @@ class ResourceQueryServiceTest {
 
 		when(roster.countByClientRole("BAJA")).thenReturn(List.of());
 		assertThat(service.roleHeadcounts()).isEmpty();
+	}
+
+	/**
+	 * SCRUM-110: each active gender keeps its code, catalog name, count and order, and «No especificado»
+	 * closes the list with its label and the people without an active gender (CA-02); with nobody there,
+	 * it is still returned with 0.
+	 */
+	@Test
+	void returnsTheGendersThenNotSpecified() {
+		when(genders.activeHeadcounts("BAJA")).thenReturn(List.of(new CodeHeadcount("F", "Femenino", 70),
+				new CodeHeadcount("M", "Masculino", 88)));
+		when(employees.countWithoutActiveGender("BAJA")).thenReturn(3L);
+		when(messages.getMessage(eq("resource.gender.NO_ESPECIFICADO"), isNull(), any(), any()))
+			.thenReturn("No especificado");
+
+		assertThat(service.genderHeadcounts()).containsExactly(new CategoryHeadcountResponse("F", "Femenino", 70),
+				new CategoryHeadcountResponse("M", "Masculino", 88),
+				new CategoryHeadcountResponse("NO_ESPECIFICADO", "No especificado", 3));
+
+		when(employees.countWithoutActiveGender("BAJA")).thenReturn(0L);
+		assertThat(service.genderHeadcounts()).last()
+			.isEqualTo(new CategoryHeadcountResponse("NO_ESPECIFICADO", "No especificado", 0));
 	}
 
 }

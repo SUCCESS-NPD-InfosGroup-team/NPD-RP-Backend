@@ -36,15 +36,15 @@ class DashboardController {
 	}
 
 	/**
-	 * The charts by client, status, situation and role, the four cards and the «Vencimientos próximos»
-	 * panel of the Tablero, calculated from the current data on each request.
+	 * The charts by client, status, situation, role and gender, the four cards and the «Vencimientos
+	 * próximos» panel of the Tablero, calculated from the current data on each request.
 	 *
 	 * @return 200 with the cards and the charts; also 200 without collaborators, with every number in 0
 	 */
 	@GetMapping(path = "/summary", version = "v1")
 	@Operation(summary = "Resumen del Tablero", description = """
-			Gráficos por cliente, estado, situación y rol, las cuatro tarjetas y el panel «Vencimientos \
-			próximos» del Tablero (HE-07 HU-01, HU-02 y HU-03). Sin parámetros: \
+			Gráficos por cliente, estado, situación, rol y género, las cuatro tarjetas y el panel \
+			«Vencimientos próximos» del Tablero (HE-07 HU-01, HU-02, HU-03 y HU-04). Sin parámetros: \
 			resume toda la base, sin filtros. Solo Operations administrator, solo lectura.
 
 			- `clients`: cada cliente con colaboradores, de mayor a menor y, si empatan, por nombre. Cada \
@@ -69,6 +69,9 @@ class DashboardController {
 			- `roles`: cada rol en el cliente con colaboradores, de mayor a menor y, si empatan, por nombre, \
 			sin Baja y sin agrupar en «Otros». Los que no tienen rol son `indicators.withoutClientRole` (la \
 			barra «No especificado»); sumados a los roles dan `activeResources`.
+			- `genders`: los géneros activos del catálogo en su orden (Femenino, Masculino), con 0 si no \
+			hay nadie, y al final siempre `NO_ESPECIFICADO` («No especificado»): quien no tiene género o \
+			tiene uno inactivo. Sin Baja; suman `activeResources`. Solo totales, sin lista de personas.
 			- `upcomingEnds`: esos fines, todos y sin paginar, por fecha. Cada fila es la misma de «Arribos \
 			próximos» (mismo id y campos); un fin de contrato es una fila por proyecto, con su equipo sin \
 			Baja en `resourceCount`. Los de Baja no dan filas.

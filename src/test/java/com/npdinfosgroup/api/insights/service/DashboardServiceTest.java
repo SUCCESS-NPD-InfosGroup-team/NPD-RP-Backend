@@ -24,8 +24,8 @@ import org.junit.jupiter.api.Test;
 
 /**
  * The figures of the Tablero (SCRUM-256, SCRUM-258) without a database, with the planner counts mocked:
- * the cards, the internal clients, the rounding of the percentage, the charts by status, situation and
- * role, the upcoming ends with the card that counts them, and the answer without collaborators.
+ * the cards, the internal clients, the rounding of the percentage, the charts by status, situation, role
+ * and gender (SCRUM-110), the upcoming ends with the card that counts them, and the answer without collaborators.
  */
 class DashboardServiceTest {
 
@@ -88,6 +88,18 @@ class DashboardServiceTest {
 		assertThat(summary.situations()).containsExactly(new CategoryResources("LIDER_NPD", "Líder NPD", 1));
 		assertThat(summary.roles()).containsExactly(new RoleResources(3, "QA Funcional", 72),
 				new RoleResources(5, "QA Automatizador", 20));
+	}
+
+	/** SCRUM-110: the gender chart keeps what planner gives, «No especificado» included, and only totals. */
+	@Test
+	void buildsTheGenderChart() {
+		when(resources.genderHeadcounts()).thenReturn(List.of(new CategoryHeadcountResponse("F", "Femenino", 70),
+				new CategoryHeadcountResponse("M", "Masculino", 88),
+				new CategoryHeadcountResponse("NO_ESPECIFICADO", "No especificado", 3)));
+
+		assertThat(service.summary().genders()).containsExactly(new CategoryResources("F", "Femenino", 70),
+				new CategoryResources("M", "Masculino", 88),
+				new CategoryResources("NO_ESPECIFICADO", "No especificado", 3));
 	}
 
 	/** The percentage is a whole number, rounded half up. */

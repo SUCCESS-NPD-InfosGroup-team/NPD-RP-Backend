@@ -181,6 +181,18 @@ public interface EmployeeRepository extends JpaRepository<Employee, Long>, Emplo
 	long countByClientRoleIdIsNullAndStatus_CodeNot(String excludedStatus);
 
 	/**
+	 * How many employees without a gender, or with an inactive one such as an imported «No especificado»,
+	 * do not have a status, for the «No especificado» part of the gender chart of the Tablero (SCRUM-110).
+	 *
+	 * @param excludedStatus status code of the employees left out (Baja)
+	 * @return the number of employees
+	 */
+	@Query("""
+			SELECT count(e) FROM Employee e JOIN e.status s LEFT JOIN e.gender g
+			WHERE (g.id IS NULL OR g.active = false) AND s.code <> :excludedStatus""")
+	long countWithoutActiveGender(@Param("excludedStatus") String excludedStatus);
+
+	/**
 	 * The employee records of some NPD lead users, each with how many collaborators still have them as
 	 * lead, in one query for a whole page of users.
 	 *
