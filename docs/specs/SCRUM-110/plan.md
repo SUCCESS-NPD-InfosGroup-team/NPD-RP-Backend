@@ -5,8 +5,8 @@ How: [design.md](design.md).
 
 | # | Branch | Depends on | Estimate | Status |
 |---|--------|------------|----------|--------|
-| 0 | `docs/SCRUM-110-gender-distribution-spec` | — | 175 lines | In review |
-| 1 | `feature/SCRUM-110-gender-distribution` | PR 0 | 287 lines | In review |
+| 0 | `docs/SCRUM-110-gender-distribution-spec` | — | 175 lines | In review ([#211](https://github.com/SUCCESS-NPD-InfosGroup-team/NPD-RP-Backend/pull/211)) |
+| 1 | `feature/SCRUM-110-gender-distribution` | PR 0 | 287 lines | In review ([#212](https://github.com/SUCCESS-NPD-InfosGroup-team/NPD-RP-Backend/pull/212)) |
 
 The frontend PR (same Jira task) reads `genders` from the summary once PR 1 is merged.
 
