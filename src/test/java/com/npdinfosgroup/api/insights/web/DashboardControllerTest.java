@@ -28,10 +28,10 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.test.web.servlet.client.RestTestClient;
 
 /**
- * The Tablero summary through the API (SCRUM-256), end to end: the JSON the frontend reads and who can
- * read it. The counting rules are tested in {@code RosterEntryRepositoryTest},
- * {@code CurrentResourceCountTest}, {@code CompositionCountTest}, {@code UpcomingEventSpecificationsTest}
- * and {@code DashboardServiceTest}.
+ * The Tablero summary through the API (SCRUM-256, SCRUM-110), end to end: the JSON the frontend reads and
+ * who can read it. The counting rules are tested in {@code RosterEntryRepositoryTest},
+ * {@code CurrentResourceCountTest}, {@code CompositionCountTest}, {@code GenderCountTest},
+ * {@code UpcomingEventSpecificationsTest} and {@code DashboardServiceTest}.
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @AutoConfigureRestTestClient
@@ -135,6 +135,31 @@ class DashboardControllerTest {
 		assertThat(after.situations().stream().mapToLong(CategoryResources::resources).sum()).isEqualTo(activeResources);
 		assertThat(after.roles().stream().mapToLong(RoleResources::resources).sum()
 				+ after.indicators().withoutClientRole()).isEqualTo(activeResources);
+	}
+
+	/**
+	 * SCRUM-110: an active woman and a man on Baja. The gender chart has the catalog genders and «No
+	 * especificado» in order, counts the woman and not the Baja, and adds up to «Recursos activos».
+	 */
+	@Test
+	void summarisesTheGenderChart() {
+		DashboardSummaryResponse before = read();
+		long positionId = insert("INSERT INTO job_position (name) VALUES ('DC Analista') RETURNING id");
+		insertEmployee("DC-1", positionId, null, "ACTIVO");
+		insertEmployee("DC-2", positionId, null, "BAJA");
+		jdbc.sql("UPDATE employee SET gender_id = (SELECT id FROM gender WHERE code = 'M') WHERE code = 'DC-2'")
+			.update();
+
+		summary(ADMIN).expectStatus()
+			.isOk()
+			.expectBody()
+			.jsonPath("$.genders[*].code").isEqualTo(List.of("F", "M", "NO_ESPECIFICADO"))
+			.jsonPath("$.genders[*].label").isEqualTo(List.of("Femenino", "Masculino", "No especificado"));
+		DashboardSummaryResponse after = read();
+		assertThat(countOf(after.genders(), "F")).isEqualTo(countOf(before.genders(), "F") + 1);
+		assertThat(countOf(after.genders(), "M")).isEqualTo(countOf(before.genders(), "M"));
+		assertThat(after.genders().stream().mapToLong(CategoryResources::resources).sum())
+			.isEqualTo(after.indicators().activeResources());
 	}
 
 	/**
