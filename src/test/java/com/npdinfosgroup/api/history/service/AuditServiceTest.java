@@ -61,6 +61,26 @@ class AuditServiceTest {
 			.containsExactly("level: 3 -> 4", "assignment.project: Portal -> null", "email: null -> ana@infosgroup.com");
 	}
 
+	/** A download keeps each detail as a new value, with no previous one, and skips the empty ones. */
+	@Test
+	void recordsADownload() {
+		Map<String, String> details = new LinkedHashMap<>();
+		details.put("period", "2026-11");
+		details.put("format", "PDF");
+		details.put("note", null);
+
+		service.recordDownload("monthly_report", 4, details, "mperez");
+
+		assertThat(savedEntries()).allSatisfy(entry -> {
+			assertThat(entry.getAction()).isEqualTo("DOWNLOAD");
+			assertThat(entry.getEntityType()).isEqualTo("monthly_report");
+			assertThat(entry.getEntityId()).isEqualTo(4);
+			assertThat(entry.getActor()).isEqualTo("mperez");
+			assertThat(entry.getOccurredAt()).isEqualTo(NOW);
+			assertThat(entry.getOldValue()).isNull();
+		}).extracting(entry -> entry.getField() + "=" + entry.getNewValue()).containsExactly("period=2026-11", "format=PDF");
+	}
+
 	/** An edit that changed nothing leaves no rows. */
 	@Test
 	void recordsNothingWithoutChanges() {
