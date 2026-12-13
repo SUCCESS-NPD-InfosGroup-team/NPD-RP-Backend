@@ -30,6 +30,8 @@ public class AuditService {
 
 	private static final String DELETE = "DELETE";
 
+	private static final String DOWNLOAD = "DOWNLOAD";
+
 	private final AuditEntryRepository repository;
 
 	private final Clock clock;
@@ -108,6 +110,27 @@ public class AuditService {
 			.stream()
 			.filter(value -> Objects.nonNull(value.getValue()))
 			.map(value -> entry(entityType, entityId, DELETE, value.getKey(), value.getValue(), null, actor, now))
+			.toList();
+		repository.saveAll(entries);
+	}
+
+	/**
+	 * Records a download of a record, such as a monthly report: one row per detail, with no previous value,
+	 * so who downloaded what, when and how stays in the log.
+	 *
+	 * @param entityType audited table, for example {@code monthly_report}
+	 * @param entityId id of the downloaded record
+	 * @param details what was downloaded, by name, for example the period and the format; {@code null} values
+	 *        are skipped
+	 * @param actor username of who downloaded it
+	 */
+	@Transactional
+	public void recordDownload(String entityType, long entityId, Map<String, String> details, String actor) {
+		Instant now = clock.instant();
+		List<AuditEntry> entries = details.entrySet()
+			.stream()
+			.filter(value -> Objects.nonNull(value.getValue()))
+			.map(value -> entry(entityType, entityId, DOWNLOAD, value.getKey(), null, value.getValue(), actor, now))
 			.toList();
 		repository.saveAll(entries);
 	}
