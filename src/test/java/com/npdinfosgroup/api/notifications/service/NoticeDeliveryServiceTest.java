@@ -14,6 +14,8 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.List;
+import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 
 import com.npdinfosgroup.api.notifications.client.EmailDeliveryException;
 import com.npdinfosgroup.api.notifications.client.EmailSender;
@@ -113,6 +115,26 @@ class NoticeDeliveryServiceTest {
 		assertThat(service.deliver(badAddress)).isEqualTo(NoticeStatus.FAILED);
 		assertThat(service.deliver(missingFile)).isEqualTo(NoticeStatus.FAILED);
 		assertThat(missingFile.getLastError()).contains("no-existe.pdf");
+		verify(sender, never()).send(any(EmailMessage.class));
+	}
+
+	/**
+	 * SCRUM-313 CA-06 and CA-07: a notice recorded with no recipient (no user of the role) or with more than
+	 * 50 fails at once with the reason, without calling the provider and without retries.
+	 */
+	@Test
+	void failsWithoutRecipientsOrWithTooMany() {
+		Notice noRecipient = notice(9);
+		noRecipient.setRecipients("");
+		Notice tooMany = notice(10);
+		tooMany.setRecipients(IntStream.rangeClosed(1, 51)
+			.mapToObj(i -> "cs" + i + "@infosgroup.com")
+			.collect(Collectors.joining(",")));
+
+		assertThat(service.deliver(noRecipient)).isEqualTo(NoticeStatus.FAILED);
+		assertThat(noRecipient.getLastError()).isEqualTo("An e-mail needs at least one recipient");
+		assertThat(service.deliver(tooMany)).isEqualTo(NoticeStatus.FAILED);
+		assertThat(tooMany.getLastError()).isEqualTo("An e-mail can have at most 50 recipients, it has 51");
 		verify(sender, never()).send(any(EmailMessage.class));
 	}
 

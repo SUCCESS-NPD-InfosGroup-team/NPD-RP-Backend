@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.stream.IntStream;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -64,6 +65,19 @@ class EmailMessageTest {
 			.isInstanceOf(IllegalArgumentException.class);
 	}
 
+	/** SCRUM-313 CA-07: at most 50 recipients, to and cc counted together (Resend's limit). */
+	@Test
+	void acceptsUpToFiftyRecipients() {
+		List<String> to = addresses("to", 40);
+		List<String> cc = addresses("cc", 10);
+
+		assertThat(new EmailMessage(to, cc, "Asunto", HTML, null, null, null).cc()).hasSize(10);
+		List<String> oneMore = addresses("cc", 11);
+		assertThatThrownBy(() -> new EmailMessage(to, oneMore, "Asunto", HTML, null, null, null))
+			.isInstanceOf(IllegalArgumentException.class)
+			.hasMessage("An e-mail can have at most 50 recipients, it has 51");
+	}
+
 	/** The subject and the HTML body are required. */
 	@Test
 	void needsSubjectAndBody() {
@@ -89,6 +103,10 @@ class EmailMessageTest {
 		assertThat(attachment.toString()).contains("bytes=3");
 		assertThatThrownBy(() -> new EmailAttachment(" ", "application/pdf", bytes))
 			.isInstanceOf(IllegalArgumentException.class);
+	}
+
+	private static List<String> addresses(String prefix, int count) {
+		return IntStream.rangeClosed(1, count).mapToObj(i -> prefix + i + "@infosgroup.com").toList();
 	}
 
 }
