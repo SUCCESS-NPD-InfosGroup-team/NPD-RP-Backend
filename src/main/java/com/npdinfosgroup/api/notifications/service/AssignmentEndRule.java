@@ -14,6 +14,7 @@ import com.npdinfosgroup.api.notifications.dto.NoticeContent;
 import com.npdinfosgroup.api.notifications.persistence.entity.NoticeType;
 import com.npdinfosgroup.api.planner.dto.response.AssignmentEndingResource;
 import com.npdinfosgroup.api.planner.service.ResourceSearchService;
+import com.npdinfosgroup.api.shared.security.Role;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.context.MessageSource;
@@ -44,6 +45,8 @@ public class AssignmentEndRule implements NoticeRule {
 
 	private final AssignmentEndProperties properties;
 
+	private final NoticeRecipients recipients;
+
 	private final NoticeLinkProperties links;
 
 	private final MessageSource messages;
@@ -52,14 +55,16 @@ public class AssignmentEndRule implements NoticeRule {
 	 * Creates the rule.
 	 *
 	 * @param resources gives the assignments that are ending
-	 * @param properties recipients and reminder days
+	 * @param properties reminder days
+	 * @param recipients the platform users of each role
 	 * @param links base URL of the frontend, for the «Ver arribos próximos» button
 	 * @param messages texts of the e-mail, in {@code messages.properties}
 	 */
-	AssignmentEndRule(ResourceSearchService resources, AssignmentEndProperties properties, NoticeLinkProperties links,
-			MessageSource messages) {
+	AssignmentEndRule(ResourceSearchService resources, AssignmentEndProperties properties, NoticeRecipients recipients,
+			NoticeLinkProperties links, MessageSource messages) {
 		this.resources = resources;
 		this.properties = properties;
+		this.recipients = recipients;
 		this.links = links;
 		this.messages = messages;
 	}
@@ -90,10 +95,15 @@ public class AssignmentEndRule implements NoticeRule {
 			groups.computeIfAbsent(new GroupKey(assignment.clientId(), assignment.endDate()), key -> new ArrayList<>())
 				.add(assignment);
 		}
+		if (groups.isEmpty()) {
+			return List.of();
+		}
+		List<String> customerSuccess = recipients.of(Role.CUSTOMER_SUCCESS);
+		List<String> operations = customerSuccess.isEmpty() ? recipients.of(Role.OPERATIONS_ADMINISTRATOR) : List.of();
 		List<NoticeCandidate> due = new ArrayList<>();
 		for (Map.Entry<GroupKey, List<AssignmentEndingResource>> group : groups.entrySet()) {
 			try {
-				due.add(candidate(group.getKey(), group.getValue(), today));
+				due.add(candidate(group.getKey(), group.getValue(), today, customerSuccess, operations));
 			}
 			catch (RuntimeException ex) {
 				log.error("Assignment end reminder of client {} for {} could not be built", group.getKey().clientId(),
@@ -114,19 +124,25 @@ public class AssignmentEndRule implements NoticeRule {
 		return (int) Math.max(1, properties.reminderDays().stream().filter(day -> daysLeft <= day).count());
 	}
 
-	private NoticeCandidate candidate(GroupKey key, List<AssignmentEndingResource> people, LocalDate today) {
+	private NoticeCandidate candidate(GroupKey key, List<AssignmentEndingResource> people, LocalDate today,
+			List<String> customerSuccess, List<String> operations) {
 		long daysLeft = ChronoUnit.DAYS.between(today, key.endDate());
 		String days = days(daysLeft);
 		String endDate = DATE.format(key.endDate());
 		String clientName = people.getFirst().clientName();
 		String subject = text("subject", clientName, endDate, days);
-		List<String> to = properties.customerSuccess();
+		List<String> to = customerSuccess;
 		if (to.isEmpty()) {
-			// Spec CA-14: Operations still gets it, marked, and the missing setting shows in the log
-			log.warn("No Customer Success recipient configured: assignment end reminder of client {} goes to Operations "
-					+ "only", key.clientId());
-			to = properties.operations();
+			// SCRUM-313 CA-05: Operations still gets it, marked, and the missing users show in the log
+			log.warn("No active Customer Success user: assignment end reminder of client {} goes to Operations only",
+					key.clientId());
+			to = operations;
 			subject = text("subject.no-recipient", subject);
+		}
+		if (to.isEmpty()) {
+			// SCRUM-313 CA-06: recorded anyway, its delivery fails with the reason
+			log.warn("No active Operations user either: assignment end reminder of client {} has no recipient",
+					key.clientId());
 		}
 		List<List<String>> rows = people.stream()
 			.sorted((a, b) -> a.projectName().equals(b.projectName()) ? a.fullName().compareTo(b.fullName())

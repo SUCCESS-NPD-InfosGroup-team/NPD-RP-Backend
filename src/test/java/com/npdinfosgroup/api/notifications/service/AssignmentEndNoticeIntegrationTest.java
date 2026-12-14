@@ -25,12 +25,12 @@ import org.springframework.jdbc.core.simple.JdbcClient;
  * The assignment end reminder run by the real notice job against the database
  * ({@code docs/specs/SCRUM-244/design.md}): three reminders for one client and date, each once, with both
  * people in one e-mail; a moved end date starting again; Baja and a move to another client; and the
- * contract end notice to Sales as a separate notice (spec CA-01, CA-04, CA-07, CA-10, CA-12, CA-13). The
+ * contract end notice to Customer Success as a separate notice (spec CA-01, CA-04, CA-07, CA-10, CA-12, CA-13). The
  * e-mails go to the log sender.
  * <p>
  * The dates are far in the future, so the people of other tests never get a reminder here.
  */
-@SpringBootTest(properties = "app.notifications.assignment-end.customer-success=cs@infosgroup.com")
+@SpringBootTest
 @Import(TestcontainersConfiguration.class)
 class AssignmentEndNoticeIntegrationTest {
 
@@ -61,6 +61,7 @@ class AssignmentEndNoticeIntegrationTest {
 	/** Ana and Beto in "AN Portal" of "AN BANESCO", both ending on {@link #END}; "AN Soporte" of "AN TIGO". */
 	@BeforeEach
 	void createAssignments() {
+		NoticeTestUsers.createAll(jdbc);
 		banescoId = insertClient("AN BANESCO");
 		tigoId = insertClient("AN TIGO");
 		portalId = insertProject(banescoId, "AN Portal", null);
@@ -73,6 +74,7 @@ class AssignmentEndNoticeIntegrationTest {
 	/** Deletes the notices and rows of the test. */
 	@AfterEach
 	void cleanUp() {
+		NoticeTestUsers.deleteAll(jdbc);
 		jdbc.sql("DELETE FROM notice WHERE subject_key IN (:keys)")
 			.param("keys", List.of("client:" + banescoId, "client:" + tigoId, "project:" + portalId,
 					"project:" + soporteId))
@@ -102,13 +104,14 @@ class AssignmentEndNoticeIntegrationTest {
 			.containsExactly(tuple(END, 1), tuple(END, 2), tuple(END, 3));
 	}
 
-	/** Spec CA-06, CA-10: one e-mail to Customer Success for both people of the client and date. */
+	/** Spec CA-06, CA-10: one e-mail to the ACTIVE Customer Success users for both people (SCRUM-313). */
 	@Test
 	void sendsOneEmailPerClientAndDate() {
 		runs.runNow(END.minusDays(30));
 
 		assertThat(remindersOf(banescoId)).singleElement().satisfies(notice -> {
-			assertThat(notice.getRecipients()).isEqualTo("cs@infosgroup.com");
+			assertThat(List.of(notice.getRecipients().split(","))).contains(NoticeTestUsers.CUSTOMER_SUCCESS)
+				.doesNotContain(NoticeTestUsers.PENDING_CUSTOMER_SUCCESS);
 			assertThat(notice.getCc()).isNull();
 			assertThat(notice.getSubject()).isEqualTo("Asignaciones por terminar: AN BANESCO · 30/06/2041 (30 días)");
 			assertThat(notice.getTextBody()).contains("AN Ana").contains("AN Beto");
