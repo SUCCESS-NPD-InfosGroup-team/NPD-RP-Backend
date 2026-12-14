@@ -134,10 +134,19 @@ class ResourceSearchControllerTest {
 	 */
 	@Test
 	void describesEachRow() {
+		jdbc.sql("""
+				UPDATE employee SET email = 'ana.torres@infosgroup.com',
+				       work_modality_id = (SELECT id FROM work_modality WHERE code = 'VIRTUAL')
+				WHERE code = '1045'""").update();
+		String virtual = jdbc.sql("SELECT name FROM work_modality WHERE code = 'VIRTUAL'").query(String.class).single();
+
 		search("?q=1045", "npd-leader").expectStatus()
 			.isOk()
 			.expectBody()
 			.jsonPath("$.items[0].employeeNumber").isEqualTo("1045")
+			.jsonPath("$.items[0].email").isEqualTo("ana.torres@infosgroup.com")
+			.jsonPath("$.items[0].positionName").isEqualTo("RT Analista")
+			.jsonPath("$.items[0].workModeName").isEqualTo(virtual)
 			.jsonPath("$.items[0].level").isEqualTo(3)
 			.jsonPath("$.items[0].clientRole").isEqualTo("RT QA Funcional")
 			.jsonPath("$.items[0].leader.name").isEqualTo("Lorena Batista")
@@ -177,6 +186,8 @@ class ResourceSearchControllerTest {
 			.isOk()
 			.expectBody()
 			.jsonPath("$.items[0].situation.code").isEqualTo("SIN_PROYECTO")
+			.jsonPath("$.items[0].email").doesNotExist()
+			.jsonPath("$.items[0].workModeName").doesNotExist()
 			.jsonPath("$.items[0].projectId").doesNotExist()
 			.jsonPath("$.items[0].project").doesNotExist()
 			.jsonPath("$.items[0].client").doesNotExist()
