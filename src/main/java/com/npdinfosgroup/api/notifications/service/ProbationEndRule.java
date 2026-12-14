@@ -104,7 +104,7 @@ public class ProbationEndRule implements NoticeRule {
 			return List.of();
 		}
 		Set<Long> evaluated = timeline.withProbationEvaluation(people.stream().map(ProbationEndingResource::id).toList());
-		List<String> operations = recipients.of(Role.OPERATIONS_ADMINISTRATOR);
+		List<String> operations = recipients.of(NoticeType.PROBATION_END, Role.OPERATIONS_ADMINISTRATOR);
 		if (operations.isEmpty()) {
 			// SCRUM-313 CA-06: recorded anyway, their delivery fails with the reason
 			log.warn("No active Operations user: the probation end notices of {} have no recipient", today);

@@ -103,6 +103,28 @@ class ClientContractEndNoticeIntegrationTest {
 		});
 	}
 
+	/**
+	 * SCRUM-59 CA-03: a user excluded from the notice is left out of it; the exclusion goes away with the user
+	 * (cascade), when the test deletes them.
+	 */
+	@Test
+	void leavesOutTheExcludedUsers() {
+		jdbc.sql("""
+				INSERT INTO notice_exclusion (notice_setting_id, app_user_id, excluded_by, excluded_at)
+				SELECT s.id, u.id, 'test', now() FROM notice_setting s, app_user u
+				WHERE s.type = 'CLIENT_CONTRACT_END' AND u.email = :email""")
+			.param("email", NoticeTestUsers.OPERATIONS)
+			.update();
+
+		runs.runNow(END.minusDays(30));
+
+		assertThat(noticesOf(portalId)).singleElement().satisfies(notice -> {
+			assertThat(List.of(notice.getRecipients().split(","))).contains(NoticeTestUsers.CUSTOMER_SUCCESS);
+			assertThat(notice.getCc() == null ? List.of() : List.of(notice.getCc().split(",")))
+				.doesNotContain(NoticeTestUsers.OPERATIONS);
+		});
+	}
+
 	/** Spec CA-03: after the date moves, the old date stays silent and the new one starts at step 1. */
 	@Test
 	void startsAgainWhenTheEndDateMoves() {

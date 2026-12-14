@@ -159,7 +159,7 @@ class ProbationEndRuleTest {
 	}
 
 	private ProbationEndRule rule(List<String> operations, String frontendUrl) {
-		when(recipients.of(Role.OPERATIONS_ADMINISTRATOR)).thenReturn(operations);
+		when(recipients.of(NoticeType.PROBATION_END, Role.OPERATIONS_ADMINISTRATOR)).thenReturn(operations);
 		ResourceBundleMessageSource messages = new ResourceBundleMessageSource();
 		messages.setBasename("messages");
 		messages.setDefaultEncoding("UTF-8");

@@ -98,8 +98,8 @@ public class AssignmentEndRule implements NoticeRule {
 		if (groups.isEmpty()) {
 			return List.of();
 		}
-		List<String> customerSuccess = recipients.of(Role.CUSTOMER_SUCCESS);
-		List<String> operations = customerSuccess.isEmpty() ? recipients.of(Role.OPERATIONS_ADMINISTRATOR) : List.of();
+		List<String> customerSuccess = recipients.of(NoticeType.ASSIGNMENT_END, Role.CUSTOMER_SUCCESS);
+		List<String> operations = customerSuccess.isEmpty() ? recipients.of(NoticeType.ASSIGNMENT_END, Role.OPERATIONS_ADMINISTRATOR) : List.of();
 		List<NoticeCandidate> due = new ArrayList<>();
 		for (Map.Entry<GroupKey, List<AssignmentEndingResource>> group : groups.entrySet()) {
 			try {

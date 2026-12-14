@@ -157,8 +157,8 @@ class ClientContractEndRuleTest {
 	}
 
 	private ClientContractEndRule rule(List<String> customerSuccess, List<String> operations, String frontendUrl) {
-		when(recipients.of(Role.CUSTOMER_SUCCESS)).thenReturn(customerSuccess);
-		when(recipients.of(Role.OPERATIONS_ADMINISTRATOR)).thenReturn(operations);
+		when(recipients.of(NoticeType.CLIENT_CONTRACT_END, Role.CUSTOMER_SUCCESS)).thenReturn(customerSuccess);
+		when(recipients.of(NoticeType.CLIENT_CONTRACT_END, Role.OPERATIONS_ADMINISTRATOR)).thenReturn(operations);
 		ResourceBundleMessageSource messages = new ResourceBundleMessageSource();
 		messages.setBasename("messages");
 		messages.setDefaultEncoding("UTF-8");

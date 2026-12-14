@@ -98,8 +98,8 @@ public class ClientContractEndRule implements NoticeRule {
 		if (ending.isEmpty()) {
 			return List.of();
 		}
-		List<String> customerSuccess = recipients.of(Role.CUSTOMER_SUCCESS);
-		List<String> operations = recipients.of(Role.OPERATIONS_ADMINISTRATOR);
+		List<String> customerSuccess = recipients.of(NoticeType.CLIENT_CONTRACT_END, Role.CUSTOMER_SUCCESS);
+		List<String> operations = recipients.of(NoticeType.CLIENT_CONTRACT_END, Role.OPERATIONS_ADMINISTRATOR);
 		List<NoticeCandidate> due = new ArrayList<>();
 		for (ContractEndingProject project : ending) {
 			try {
