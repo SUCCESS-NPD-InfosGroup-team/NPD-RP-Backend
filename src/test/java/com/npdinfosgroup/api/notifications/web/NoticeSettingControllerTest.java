@@ -1,7 +1,10 @@
 package com.npdinfosgroup.api.notifications.web;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.http.HttpHeaders.AUTHORIZATION;
 
+import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -122,6 +125,34 @@ class NoticeSettingControllerTest {
 			jdbc.sql("UPDATE notice_setting SET send_days = '{15}' WHERE type = 'PROBATION_END'").update();
 			jdbc.sql("DELETE FROM audit_log WHERE entity_type = 'notice_setting'").update();
 		}
+	}
+
+	/**
+	 * Spec CA-06: the preview has the e-mail of a real case and the users of the roles, the excluded ones
+	 * marked. A project ending today is the soonest case there can be.
+	 */
+	@Test
+	void previewsANotice() {
+		long client = jdbc.sql("INSERT INTO client (name) VALUES ('PV BANESCO') RETURNING id").query(Long.class).single();
+		jdbc.sql("INSERT INTO project (client_id, name, contract_end_date, active) VALUES (:client, 'PV Portal', "
+				+ ":end, true)")
+			.param("client", client)
+			.param("end", LocalDate.now(ZoneId.of("America/Bogota")))
+			.update();
+		try {
+			get(SETTINGS + "/client-contract-end/preview").expectStatus().isOk()
+				.expectBody()
+				.jsonPath("$.available").isEqualTo(true)
+				.jsonPath("$.subject").isNotEmpty()
+				.jsonPath("$.html").value(String.class, html -> assertThat(html).contains("<html"))
+				.jsonPath("$.to[?(@.email == 'kathya" + DOMAIN + "')].excluded").isEqualTo(List.of(true))
+				.jsonPath("$.cc").isArray();
+		}
+		finally {
+			jdbc.sql("DELETE FROM project WHERE client_id = :client").param("client", client).update();
+			jdbc.sql("DELETE FROM client WHERE id = :client").param("client", client).update();
+		}
+		get(SETTINGS + "/nothing/preview").expectStatus().isNotFound();
 	}
 
 	/** Another notice name is 404. */

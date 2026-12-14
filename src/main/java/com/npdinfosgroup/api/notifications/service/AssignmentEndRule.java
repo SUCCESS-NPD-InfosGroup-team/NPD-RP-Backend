@@ -114,6 +114,29 @@ public class AssignmentEndRule implements NoticeRule {
 	}
 
 	/**
+	 * The assignment end reminder of the client and end date that come soonest, built as on its first
+	 * reminder.
+	 *
+	 * @param today the day of the request, in the business time zone
+	 * @return the reminder, or empty when no assignment ends in the next year
+	 */
+	@Override
+	public Optional<NoticeCandidate> preview(LocalDate today) {
+		List<AssignmentEndingResource> ending = resources.assignmentsEndingBetween(today, today.plusDays(PREVIEW_DAYS));
+		if (ending.isEmpty()) {
+			return Optional.empty();
+		}
+		GroupKey key = new GroupKey(ending.getFirst().clientId(), ending.getFirst().endDate());
+		List<AssignmentEndingResource> people = ending.stream()
+			.filter(assignment -> new GroupKey(assignment.clientId(), assignment.endDate()).equals(key))
+			.toList();
+		List<String> customerSuccess = recipients.of(type(), Role.CUSTOMER_SUCCESS);
+		return Optional.of(candidate(key, people,
+				NoticeRule.firstNoticeDay(key.endDate(), settings.sendDays(type()).getFirst(), today), customerSuccess,
+				customerSuccess.isEmpty() ? recipients.of(type(), Role.OPERATIONS_ADMINISTRATOR) : List.of()));
+	}
+
+	/**
 	 * The reminder reached with some days left: how many reminder days are at or above it (design
 	 * Decision 2). With the defaults, 1 from 30 to 16 days, 2 from 15 to 8 and 3 from 7 to the end date.
 	 *

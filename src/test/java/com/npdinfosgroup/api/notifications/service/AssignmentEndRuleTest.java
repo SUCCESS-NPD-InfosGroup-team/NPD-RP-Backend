@@ -163,6 +163,23 @@ class AssignmentEndRuleTest {
 				new NoticeLinkProperties(frontendUrl), messages);
 	}
 
+	/** SCRUM-59 CA-06: the preview is the soonest client and date, with everyone ending that day there. */
+	@Test
+	void previewsTheSoonestClientAndDate() {
+		when(resources.assignmentsEndingBetween(TODAY, TODAY.plusDays(365))).thenReturn(List.of(
+				assignment(1, "Ana Torres", 7, "DEYEL", 60), assignment(2, "Luis Barría", 7, "DEYEL", 60),
+				assignment(3, "Iván Castellón", 8, "Tigo", 60), assignment(4, "Ana Ruiz", 7, "DEYEL", 90)));
+		AssignmentEndRule rule = rule(CUSTOMER_SUCCESS, "");
+
+		assertThat(rule.preview(TODAY)).hasValueSatisfying(notice -> {
+			assertThat(notice.subjectKey()).isEqualTo("client:7");
+			assertThat(notice.content().rows()).hasSize(2);
+			assertThat(notice.subject()).contains("30 días");
+		});
+		when(resources.assignmentsEndingBetween(TODAY, TODAY.plusDays(365))).thenReturn(List.of());
+		assertThat(rule.preview(TODAY)).isEmpty();
+	}
+
 	private static AssignmentEndingResource assignment(long id, String name, long clientId, String project,
 			long daysLeft) {
 		String client = clientId == 7 ? "BANESCO" : "TIGO";

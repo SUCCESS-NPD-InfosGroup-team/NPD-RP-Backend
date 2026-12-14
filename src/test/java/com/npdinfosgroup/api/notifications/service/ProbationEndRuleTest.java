@@ -169,6 +169,19 @@ class ProbationEndRuleTest {
 				new NoticeLinkProperties(frontendUrl), messages);
 	}
 
+	/** SCRUM-59 CA-06: the preview is the soonest period without evaluation, as on its first notice. */
+	@Test
+	void previewsTheSoonestPeriodWithoutEvaluation() {
+		when(resources.probationEndingBetween(TODAY, TODAY.plusDays(365)))
+			.thenReturn(List.of(person(1, 5, "Lorena Batista"), person(2, 40, "Lorena Batista")));
+		when(timeline.withProbationEvaluation(List.of(1L, 2L))).thenReturn(Set.of(1L));
+
+		assertThat(rule("").preview(TODAY)).hasValueSatisfying(notice -> {
+			assertThat(notice.subjectKey()).isEqualTo("employee:2");
+			assertThat(notice.subject()).contains("15 días");
+		});
+	}
+
 	private static ProbationEndingResource person(long id, long daysLeft, String lead) {
 		return new ProbationEndingResource(id, "E-1", "Ana Torres", "BANESCO", "Portal", lead,
 				TODAY.plusDays(daysLeft));

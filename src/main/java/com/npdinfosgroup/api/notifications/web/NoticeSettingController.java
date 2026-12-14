@@ -2,8 +2,10 @@ package com.npdinfosgroup.api.notifications.web;
 
 import com.npdinfosgroup.api.notifications.dto.request.UpdateNoticeSettingCommand;
 import com.npdinfosgroup.api.notifications.dto.request.UpdateNoticeSettingRequest;
+import com.npdinfosgroup.api.notifications.dto.response.NoticePreviewResponse;
 import com.npdinfosgroup.api.notifications.dto.response.NoticeSettingResponse;
 import com.npdinfosgroup.api.notifications.dto.response.NoticeSettingsResponse;
+import com.npdinfosgroup.api.notifications.service.NoticePreviewService;
 import com.npdinfosgroup.api.notifications.service.NoticeSettingsEditService;
 import com.npdinfosgroup.api.notifications.service.NoticeSettingsQueryService;
 import com.npdinfosgroup.api.shared.security.CurrentUser;
@@ -37,6 +39,8 @@ class NoticeSettingController {
 
 	private final NoticeSettingsEditService editService;
 
+	private final NoticePreviewService previews;
+
 	private final CurrentUser currentUser;
 
 	/**
@@ -44,12 +48,14 @@ class NoticeSettingController {
 	 *
 	 * @param queries reads the settings
 	 * @param editService saves them
+	 * @param previews builds the preview of a notice
 	 * @param currentUser who makes the request, for the audit log
 	 */
 	NoticeSettingController(NoticeSettingsQueryService queries, NoticeSettingsEditService editService,
-			CurrentUser currentUser) {
+			NoticePreviewService previews, CurrentUser currentUser) {
 		this.queries = queries;
 		this.editService = editService;
+		this.previews = previews;
 		this.currentUser = currentUser;
 	}
 
@@ -136,6 +142,34 @@ class NoticeSettingController {
 			@RequestBody UpdateNoticeSettingRequest request) {
 		return ResponseEntity
 			.ok(editService.update(new UpdateNoticeSettingCommand(type, request, currentUser.username())));
+	}
+
+	/**
+	 * The preview of a notice with real data.
+	 *
+	 * @param type the notice, for example {@code client-contract-end}
+	 * @return 200 with the e-mail and its recipients
+	 */
+	@GetMapping(path = "/{type}/preview", version = "v1")
+	@Operation(summary = "Vista previa de un aviso", description = """
+			El correo que se enviaría con datos reales: el caso que termina más pronto en el próximo año \
+			(proyecto, colaborador en probatoria sin evaluación, o cliente y fecha de fin de asignación), \
+			como se vería el día de su primer aviso. No registra ni envía nada.
+
+			- `to` y `cc`: los usuarios ACTIVE de los roles del aviso; `excluded` marca a los de la lista de \
+			exclusión, que se muestran tachados.
+			- `html`: el correo con el diseño compartido, para mostrarlo en un `iframe` aislado.
+			- `available` es false, sin `subject` ni `html`, si nada de este aviso termina en el próximo año.""")
+	@ApiResponse(responseCode = "200", description = "La vista previa")
+	@ApiResponse(responseCode = "401", description = "Sin token o token inválido (`UNAUTHORIZED`)",
+			content = @Content(mediaType = PROBLEM_JSON, schema = @Schema(implementation = ProblemDetail.class)))
+	@ApiResponse(responseCode = "403", description = "El rol no es Operations administrator (`FORBIDDEN`)",
+			content = @Content(mediaType = PROBLEM_JSON, schema = @Schema(implementation = ProblemDetail.class)))
+	@ApiResponse(responseCode = "404", description = "`type` no es uno de los tres avisos (`NOT_FOUND`)",
+			content = @Content(mediaType = PROBLEM_JSON, schema = @Schema(implementation = ProblemDetail.class)))
+	ResponseEntity<NoticePreviewResponse> preview(@Parameter(description = "Aviso: `client-contract-end`, "
+			+ "`probation-end` o `assignment-end`", example = "client-contract-end") @PathVariable String type) {
+		return ResponseEntity.ok(previews.preview(type));
 	}
 
 }

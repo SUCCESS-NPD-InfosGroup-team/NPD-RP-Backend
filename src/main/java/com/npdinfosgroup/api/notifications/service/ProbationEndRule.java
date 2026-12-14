@@ -125,6 +125,25 @@ public class ProbationEndRule implements NoticeRule {
 	}
 
 	/**
+	 * The probation end notice of the person whose period ends soonest without an evaluation, built as on
+	 * its first notice.
+	 *
+	 * @param today the day of the request, in the business time zone
+	 * @return the notice, or empty when no period ends in the next year
+	 */
+	@Override
+	public Optional<NoticeCandidate> preview(LocalDate today) {
+		List<ProbationEndingResource> people = resources.probationEndingBetween(today, today.plusDays(PREVIEW_DAYS));
+		Set<Long> evaluated = timeline.withProbationEvaluation(people.stream().map(ProbationEndingResource::id).toList());
+		return people.stream()
+			.filter(person -> !evaluated.contains(person.id()))
+			.findFirst()
+			.map(person -> candidate(person,
+					NoticeRule.firstNoticeDay(person.probationEndDate(), firstNoticeDays(), today),
+					recipients.of(type(), Role.OPERATIONS_ADMINISTRATOR)));
+	}
+
+	/**
 	 * The step reached with some days left: one more every {@code resendEveryDays} after the first notice
 	 * (design Decision 3). With the defaults, 1 from 15 to 9 days, 2 from 8 to 2 and 3 from 1 to day 90.
 	 *
