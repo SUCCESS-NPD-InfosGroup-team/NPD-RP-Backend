@@ -69,7 +69,7 @@ it:
 | Chart by status | `statusHeadcounts(filter)` | The three filters inside the `LEFT JOIN … ON`, so every status stays, in 0 if needed. |
 | Charts by situation and role | `situationHeadcounts(filter)`, `roleHeadcounts(filter)` | The three filters. |
 | Chart by gender (SCRUM-110) | `genderHeadcounts(filter)` | `GenderRepository.activeHeadcounts` and `EmployeeRepository.countWithoutActiveGender` count `Employee`, which has no client column, so they keep only `e.id IN (SELECT r.id FROM RosterEntry r WHERE …)` with the same conditions as the other charts. Every active gender stays, in 0 if needed. |
-| Projects of «Clientes» | `ProjectQueryService.countActive(clientId)` | Only the client (`countByActiveTrueAndClientId`). |
+| Projects of «Clientes» | `ProjectQueryService.countActive(clientId)` | Only the client (`countByActiveTrueAndClient_Id`). |
 | «Vencimientos próximos», «Vencen en 30 días» | `UpcomingEventQueryService.endsWithin30Days(filter)` | Client: `ofClient` (exists). Status or role: only person rows (`employeeId` not null) whose employee has that status / role, by a subquery on `Employee`; contract ends left out. |
 
 The JPQL takes optional named parameters, for example:
@@ -139,8 +139,8 @@ administrator (SCRUM-256).
 | `planner/dto/request` | `ResourceCountFilter` | New record. |
 | `planner/service` | `ResourceSearchService` | The two filters and the conflict check. |
 | `planner/service` | `ResourceQueryService`, `ProjectQueryService`, `UpcomingEventQueryService` | The filter on every count of the Tablero. |
-| `planner/persistence/query` | `RosterEntrySpecifications`, `UpcomingEventSpecifications` | `isNull`; `ofEmployeeStatus`, `ofEmployeeRole`, `withoutEmployeeRole`, `ofPeople`. |
-| `planner/persistence/repository` | `RosterEntryRepository`, `ResourceStatusRepository`, `GenderRepository`, `EmployeeRepository`, `ProjectRepository` | Optional parameters in the queries; `countByActiveTrueAndClientId`. |
+| `planner/persistence/query` | `RosterEntrySpecifications`, `UpcomingEventSpecifications` | `isNull`; `ofPeople` (status, role or without role, one subquery on `Employee`). |
+| `planner/persistence/repository` | `RosterEntryRepository`, `ResourceStatusRepository`, `GenderRepository`, `EmployeeRepository`, `ProjectRepository` | Optional parameters in the queries; `countByActiveTrueAndClient_Id`. |
 | `insights/web` | `DashboardController` | The four parameters, OpenAPI, 400. |
 | `insights/service` | `DashboardService` | Validates and passes the filter. |
 | `resources` | `messages.properties` | Three messages of Decisions 1 and 3. |
