@@ -1,5 +1,6 @@
 package com.npdinfosgroup.api.planner.service;
 
+import static com.npdinfosgroup.api.planner.dto.request.ResourceCountFilter.NONE;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.util.List;
@@ -62,7 +63,7 @@ class GenderCountTest {
 		assertThat(delta(before, genders))
 			.containsExactlyInAnyOrderEntriesOf(Map.of("F", 1L, "M", 1L, "NO_ESPECIFICADO", 2L));
 		assertThat(genders.stream().mapToLong(CategoryHeadcountResponse::resources).sum())
-			.isEqualTo(service.countCurrent());
+			.isEqualTo(service.countCurrent(NONE));
 	}
 
 	private static Map<String, Long> byCode(List<CategoryHeadcountResponse> rows) {

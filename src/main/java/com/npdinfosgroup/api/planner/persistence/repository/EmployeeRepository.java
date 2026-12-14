@@ -163,24 +163,6 @@ public interface EmployeeRepository extends JpaRepository<Employee, Long>, Emplo
 	long countByStatus_Code(String statusCode);
 
 	/**
-	 * How many employees do not have a status, for the «Recursos activos» card of the Tablero
-	 * (SCRUM-256): everyone not on Baja, with or without a project.
-	 *
-	 * @param excludedStatus status code of the employees left out (Baja)
-	 * @return the number of employees
-	 */
-	long countByStatus_CodeNot(String excludedStatus);
-
-	/**
-	 * How many employees without a role in the client do not have a status, for the «Rol no
-	 * especificado» card of the Tablero (SCRUM-256).
-	 *
-	 * @param excludedStatus status code of the employees left out (Baja)
-	 * @return the number of employees
-	 */
-	long countByClientRoleIdIsNullAndStatus_CodeNot(String excludedStatus);
-
-	/**
 	 * How many employees without a gender, or with an inactive one such as an imported «No especificado»,
 	 * do not have a status, for the «No especificado» part of the gender chart of the Tablero (SCRUM-110).
 	 *

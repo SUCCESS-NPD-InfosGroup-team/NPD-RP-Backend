@@ -7,6 +7,7 @@ import com.npdinfosgroup.api.insights.dto.ClientResources;
 import com.npdinfosgroup.api.insights.dto.DashboardIndicators;
 import com.npdinfosgroup.api.insights.dto.DashboardSummaryResponse;
 import com.npdinfosgroup.api.insights.dto.RoleResources;
+import com.npdinfosgroup.api.planner.dto.request.ResourceCountFilter;
 import com.npdinfosgroup.api.planner.dto.response.CategoryHeadcountResponse;
 import com.npdinfosgroup.api.planner.dto.response.UpcomingEventResponse;
 import com.npdinfosgroup.api.planner.service.ProjectQueryService;
@@ -54,7 +55,8 @@ public class DashboardService {
 	 */
 	@Transactional(readOnly = true)
 	public DashboardSummaryResponse summary() {
-		List<ClientResources> clients = resources.clientHeadcounts()
+		ResourceCountFilter filter = ResourceCountFilter.NONE;
+		List<ClientResources> clients = resources.clientHeadcounts(filter)
 			.stream()
 			.map(client -> new ClientResources(client.id(), client.name(), client.internal(), client.resources()))
 			.toList();
@@ -62,18 +64,18 @@ public class DashboardService {
 			.filter(ClientResources::internal)
 			.map(ClientResources::name)
 			.toList();
-		long activeResources = resources.countCurrent();
-		long withoutClientRole = resources.countCurrentWithoutClientRole();
+		long activeResources = resources.countCurrent(filter);
+		long withoutClientRole = resources.countCurrentWithoutClientRole(filter);
 		List<UpcomingEventResponse> upcomingEnds = events.endsWithin30Days();
 		DashboardIndicators indicators = new DashboardIndicators(activeResources, clients.size(), projects.countActive(),
 				internalClients, upcomingEnds.size(), withoutClientRole,
 				percentOf(withoutClientRole, activeResources));
-		List<RoleResources> roles = resources.roleHeadcounts()
+		List<RoleResources> roles = resources.roleHeadcounts(filter)
 			.stream()
 			.map(role -> new RoleResources(role.id(), role.name(), role.resources()))
 			.toList();
-		return new DashboardSummaryResponse(indicators, clients, categories(resources.statusHeadcounts()),
-				categories(resources.situationHeadcounts()), roles, categories(resources.genderHeadcounts()),
+		return new DashboardSummaryResponse(indicators, clients, categories(resources.statusHeadcounts(filter)),
+				categories(resources.situationHeadcounts(filter)), roles, categories(resources.genderHeadcounts()),
 				upcomingEnds);
 	}
 

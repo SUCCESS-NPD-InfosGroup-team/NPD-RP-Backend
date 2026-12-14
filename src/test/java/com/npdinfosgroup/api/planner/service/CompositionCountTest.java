@@ -1,5 +1,6 @@
 package com.npdinfosgroup.api.planner.service;
 
+import static com.npdinfosgroup.api.planner.dto.request.ResourceCountFilter.NONE;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.tuple;
 
@@ -10,7 +11,9 @@ import java.util.Map;
 import java.util.stream.Collectors;
 
 import com.npdinfosgroup.api.TestcontainersConfiguration;
+import com.npdinfosgroup.api.planner.dto.request.ResourceCountFilter;
 import com.npdinfosgroup.api.planner.dto.response.CategoryHeadcountResponse;
+import com.npdinfosgroup.api.planner.dto.response.ClientHeadcountResponse;
 import com.npdinfosgroup.api.planner.dto.response.RoleHeadcountResponse;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
@@ -52,8 +55,8 @@ class CompositionCountTest {
 	 */
 	@Test
 	void countsEachChartOnceAndTheTotalsAgree() {
-		Map<String, Long> statusesBefore = byCode(service.statusHeadcounts());
-		Map<String, Long> situationsBefore = byCode(service.situationHeadcounts());
+		Map<String, Long> statusesBefore = byCode(service.statusHeadcounts(NONE));
+		Map<String, Long> situationsBefore = byCode(service.situationHeadcounts(NONE));
 		long positionId = insert("INSERT INTO job_position (name) VALUES ('CC Analista') RETURNING id");
 		long clientId = insert("INSERT INTO client (name) VALUES ('CC ACME') RETURNING id");
 		long projectId = insert("INSERT INTO project (client_id, name) VALUES (" + clientId
@@ -71,7 +74,7 @@ class CompositionCountTest {
 		jdbc.sql("UPDATE employee SET is_npd_lead = true WHERE code = 'CC-5'").update();
 		insertEmployee("CC-6", positionId, "ACTIVO", projectId, architect, LocalDate.now().minusDays(10));
 
-		List<CategoryHeadcountResponse> statuses = service.statusHeadcounts();
+		List<CategoryHeadcountResponse> statuses = service.statusHeadcounts(NONE);
 		assertThat(statuses).extracting(CategoryHeadcountResponse::code)
 			.containsSubsequence("ACTIVO", "LICENCIA", "BAJA", "CC_PAUSA");
 		assertThat(delta(statusesBefore, statuses)).containsEntry("ACTIVO", 4L)
@@ -79,19 +82,66 @@ class CompositionCountTest {
 			.containsEntry("BAJA", 1L)
 			.containsEntry("CC_PAUSA", 0L);
 
-		List<CategoryHeadcountResponse> situations = service.situationHeadcounts();
+		List<CategoryHeadcountResponse> situations = service.situationHeadcounts(NONE);
 		assertThat(delta(situationsBefore, situations)).containsExactlyInAnyOrderEntriesOf(Map.of("ASIGNADO", 2L,
 				"PENDIENTE_CONFIRMACION", 1L, "SIN_PROYECTO", 1L, "LIDER_NPD", 1L));
 		assertThat(situations.stream().mapToLong(CategoryHeadcountResponse::resources).sum())
-			.isEqualTo(service.countCurrent());
+			.isEqualTo(service.countCurrent(NONE));
 
-		List<RoleHeadcountResponse> roles = service.roleHeadcounts();
+		List<RoleHeadcountResponse> roles = service.roleHeadcounts(NONE);
 		assertThat(roles).filteredOn(role -> role.name().startsWith("CC "))
 			.extracting(RoleHeadcountResponse::id, RoleHeadcountResponse::name, RoleHeadcountResponse::resources)
 			.containsExactly(tuple(qa, "CC QA Funcional", 2L), tuple(architect, "CC Arquitecto", 1L),
 					tuple(tester, "CC Tester", 1L));
 		assertThat(roles.stream().mapToLong(RoleHeadcountResponse::resources).sum()
-				+ service.countCurrentWithoutClientRole()).isEqualTo(service.countCurrent());
+				+ service.countCurrentWithoutClientRole(NONE)).isEqualTo(service.countCurrent(NONE));
+	}
+
+	/**
+	 * SCRUM-262: the same six people, counted with each filter: the client, the status, a role and without
+	 * a role. Every status stays in the status chart, in 0 when nobody matches.
+	 */
+	@Test
+	void countsOnlyThePeopleThatMatchTheFilters() {
+		long withoutRoleBefore = service.countCurrent(new ResourceCountFilter(null, null, null, true));
+		long positionId = insert("INSERT INTO job_position (name) VALUES ('CC Analista') RETURNING id");
+		long clientId = insert("INSERT INTO client (name) VALUES ('CC ACME') RETURNING id");
+		long projectId = insert("INSERT INTO project (client_id, name) VALUES (" + clientId
+				+ ", 'CC Portal') RETURNING id");
+		long qa = insert("INSERT INTO client_role (name) VALUES ('CC QA Funcional') RETURNING id");
+		long tester = insert("INSERT INTO client_role (name) VALUES ('CC Tester') RETURNING id");
+		insertEmployee("CC-1", positionId, "ACTIVO", projectId, qa, null);
+		insertEmployee("CC-2", positionId, "ACTIVO", null, qa, null);
+		insertEmployee("CC-3", positionId, "LICENCIA", projectId, tester, null);
+		insertEmployee("CC-4", positionId, "BAJA", null, qa, null);
+		insertEmployee("CC-5", positionId, "ACTIVO", projectId, null, LocalDate.now().minusDays(10));
+
+		ResourceCountFilter client = new ResourceCountFilter(clientId, null, null, false);
+		assertThat(service.countCurrent(client)).isEqualTo(3);
+		assertThat(service.countCurrentWithoutClientRole(client)).isEqualTo(1);
+		assertThat(service.clientHeadcounts(client)).extracting(ClientHeadcountResponse::id)
+			.containsExactly(clientId);
+		assertThat(byCode(service.situationHeadcounts(client))).containsEntry("ASIGNADO", 2L)
+			.containsEntry("PENDIENTE_CONFIRMACION", 1L)
+			.containsEntry("SIN_PROYECTO", 0L);
+		assertThat(byCode(service.statusHeadcounts(client))).containsEntry("ACTIVO", 2L)
+			.containsEntry("LICENCIA", 1L)
+			.containsEntry("BAJA", 0L);
+
+		ResourceCountFilter onLeave = new ResourceCountFilter(clientId, "LICENCIA", null, false);
+		assertThat(service.roleHeadcounts(onLeave)).extracting(RoleHeadcountResponse::id).containsExactly(tester);
+
+		ResourceCountFilter role = new ResourceCountFilter(null, null, qa, false);
+		assertThat(service.countCurrent(role)).isEqualTo(2);
+		assertThat(service.countCurrentWithoutClientRole(role)).isZero();
+		assertThat(byCode(service.statusHeadcounts(role))).containsEntry("ACTIVO", 2L)
+			.containsEntry("LICENCIA", 0L)
+			.containsEntry("BAJA", 1L);
+
+		ResourceCountFilter withoutRole = new ResourceCountFilter(null, null, null, true);
+		assertThat(service.countCurrent(withoutRole)).isEqualTo(withoutRoleBefore + 1)
+			.isEqualTo(service.countCurrentWithoutClientRole(NONE));
+		assertThat(service.roleHeadcounts(withoutRole)).isEmpty();
 	}
 
 	private static Map<String, Long> byCode(List<CategoryHeadcountResponse> rows) {
