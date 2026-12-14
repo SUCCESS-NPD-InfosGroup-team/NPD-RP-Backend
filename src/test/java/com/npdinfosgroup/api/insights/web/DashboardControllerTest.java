@@ -199,6 +199,68 @@ class DashboardControllerTest {
 		assertThat(summary.indicators().dueIn30Days()).isEqualTo(summary.upcomingEnds().size());
 	}
 
+	/**
+	 * SCRUM-262: two clients with a tester each, plus one more person on Licencia with that role in ACME.
+	 * Filtered by ACME every figure shrinks to its people and its one project (CA-01); the tester bar
+	 * filtered by ACME equals the total of Recursos with the drill-down parameters (CA-03).
+	 */
+	@Test
+	void summarisesOnlyThePeopleThatMatchTheFilters() {
+		long positionId = insert("INSERT INTO job_position (name) VALUES ('DC Analista') RETURNING id");
+		long acme = insert("INSERT INTO client (name) VALUES ('DC ACME') RETURNING id");
+		long beta = insert("INSERT INTO client (name) VALUES ('DC BETA') RETURNING id");
+		long portal = insert("INSERT INTO project (client_id, name) VALUES (" + acme + ", 'DC Portal') RETURNING id");
+		long app = insert("INSERT INTO project (client_id, name) VALUES (" + beta + ", 'DC App') RETURNING id");
+		long tester = insert("INSERT INTO client_role (name) VALUES ('DC Tester') RETURNING id");
+		insertEmployee("DC-1", positionId, portal, "ACTIVO");
+		insertEmployee("DC-2", positionId, portal, "LICENCIA");
+		insertEmployee("DC-3", positionId, portal, "ACTIVO");
+		insertEmployee("DC-4", positionId, app, "ACTIVO");
+		jdbc.sql("UPDATE employee SET client_role_id = :role WHERE code IN ('DC-1', 'DC-2', 'DC-4')")
+			.param("role", tester)
+			.update();
+
+		summary(ADMIN, "?clientId=" + acme).expectStatus()
+			.isOk()
+			.expectBody()
+			.jsonPath("$.clients[*].name").isEqualTo(List.of("DC ACME"))
+			.jsonPath("$.indicators.activeResources").isEqualTo(3)
+			.jsonPath("$.indicators.activeProjects").isEqualTo(1)
+			.jsonPath("$.indicators.withoutClientRole").isEqualTo(1)
+			.jsonPath("$.roles[*].resources").isEqualTo(List.of(2))
+			.jsonPath("$.statuses[*].code").isEqualTo(List.of("ACTIVO", "LICENCIA", "BAJA"))
+			.jsonPath("$.statuses[*].resources").isEqualTo(List.of(2, 1, 0));
+		summary(ADMIN, "?clientId=" + acme + "&status=licencia").expectStatus()
+			.isOk()
+			.expectBody()
+			.jsonPath("$.indicators.activeResources").isEqualTo(1);
+		client.get()
+			.uri("/api/v1/planner/resources?clientId=" + acme + "&clientRoleId=" + tester
+					+ "&status=ACTIVO&status=LICENCIA")
+			.header(AUTHORIZATION, "Bearer " + ADMIN)
+			.exchange()
+			.expectStatus()
+			.isOk()
+			.expectBody()
+			.jsonPath("$.page.totalElements").isEqualTo(2);
+	}
+
+	/** Decision 3: an unknown status, or a role with «No especificado», is a 400 with its field. */
+	@Test
+	void rejectsTheInvalidFilters() {
+		summary(ADMIN, "?status=PAUSA").expectStatus()
+			.isBadRequest()
+			.expectBody()
+			.jsonPath("$.code").isEqualTo("VALIDATION_FAILED")
+			.jsonPath("$.errors[0].field").isEqualTo("status")
+			.jsonPath("$.errors[0].message").isEqualTo("Selecciona uno de los estados: Activo, Licencia o Baja.");
+		summary(ADMIN, "?clientRoleId=1&withoutClientRole=true").expectStatus()
+			.isBadRequest()
+			.expectBody()
+			.jsonPath("$.errors[0].field").isEqualTo("withoutClientRole")
+			.jsonPath("$.errors[0].message").isEqualTo("Elige un rol o «No especificado», no ambos.");
+	}
+
 	/** CA-08: every other role gets 403. */
 	@ParameterizedTest
 	@ValueSource(strings = { "npd-leader", "customer-success", "guest" })
@@ -223,7 +285,11 @@ class DashboardControllerTest {
 	}
 
 	private RestTestClient.ResponseSpec summary(String token) {
-		return client.get().uri(SUMMARY).header(AUTHORIZATION, "Bearer " + token).exchange();
+		return summary(token, "");
+	}
+
+	private RestTestClient.ResponseSpec summary(String token, String query) {
+		return client.get().uri(SUMMARY + query).header(AUTHORIZATION, "Bearer " + token).exchange();
 	}
 
 	private long insert(String sql) {
