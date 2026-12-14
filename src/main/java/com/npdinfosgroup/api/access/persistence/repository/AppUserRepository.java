@@ -56,6 +56,15 @@ public interface AppUserRepository extends JpaRepository<AppUser, Long> {
 	long countByRoleAndStateAndIdNot(String role, AppUserState state, Long id);
 
 	/**
+	 * The users with a role and a state, by e-mail: the recipients of the e-mail notices (SCRUM-313).
+	 *
+	 * @param role realm name of the role
+	 * @param state state of the account
+	 * @return the users, by e-mail
+	 */
+	List<AppUser> findByRoleAndStateOrderByEmailAsc(String role, AppUserState state);
+
+	/**
 	 * The users with a role and a state, locked until the transaction ends and in id order, so two edits
 	 * that lock them always do it in the same order and wait for one another instead of deadlocking.
 	 *

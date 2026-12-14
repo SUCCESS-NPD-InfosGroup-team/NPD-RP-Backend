@@ -38,10 +38,10 @@ public class Notice {
 	@Column(nullable = false)
 	private Integer step;
 
-	@Column(nullable = false, length = 2000)
+	@Column(nullable = false, columnDefinition = "text")
 	private String recipients;
 
-	@Column(length = 2000)
+	@Column(columnDefinition = "text")
 	private String cc;
 
 	@Column(nullable = false, length = 200)
