@@ -236,22 +236,25 @@ public class ResourceQueryService {
 	 * How many current collaborators each gender has, for the «Distribución por género» chart of the
 	 * Tablero (SCRUM-110). Baja is left out and Licencia counted. People without a gender, or with an
 	 * inactive one, are not dropped: they are the «No especificado» entry, so every entry adds up to
-	 * {@link #countCurrent(ResourceCountFilter)}.
+	 * {@link #countCurrent(ResourceCountFilter)} with the same filter.
 	 *
+	 * @param filter the filters of the Tablero (SCRUM-262), or {@link ResourceCountFilter#NONE}
 	 * @return every active gender of the catalog in its order (F, M), 0 included, then «No especificado»,
 	 * also with 0 when nobody is there
 	 */
 	@Transactional(readOnly = true)
-	public List<CategoryHeadcountResponse> genderHeadcounts() {
+	public List<CategoryHeadcountResponse> genderHeadcounts(ResourceCountFilter filter) {
 		List<CategoryHeadcountResponse> rows = new ArrayList<>(genders
-			.activeHeadcounts(ResourceRequestValidator.TERMINATED)
+			.activeHeadcounts(ResourceRequestValidator.TERMINATED, filter.clientId(), filter.status(),
+					filter.clientRoleId(), filter.withoutClientRole())
 			.stream()
 			.map(row -> new CategoryHeadcountResponse(row.code(), row.name(), row.resources()))
 			.toList());
 		String label = messages.getMessage("resource.gender." + GENDER_NOT_SPECIFIED, null, GENDER_NOT_SPECIFIED,
 				LocaleContextHolder.getLocale());
 		rows.add(new CategoryHeadcountResponse(GENDER_NOT_SPECIFIED, label,
-				employees.countWithoutActiveGender(ResourceRequestValidator.TERMINATED)));
+				employees.countWithoutActiveGender(ResourceRequestValidator.TERMINATED, filter.clientId(),
+						filter.status(), filter.clientRoleId(), filter.withoutClientRole())));
 		return List.copyOf(rows);
 	}
 

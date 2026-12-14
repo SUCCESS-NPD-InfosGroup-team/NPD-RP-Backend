@@ -46,8 +46,8 @@ class DashboardServiceTest {
 				new ClientHeadcountResponse(7, "TIGO", false, 9)));
 		when(resources.countCurrent(NONE)).thenReturn(161L);
 		when(resources.countCurrentWithoutClientRole(NONE)).thenReturn(46L);
-		when(projects.countActive()).thenReturn(30L);
-		when(events.endsWithin30Days()).thenReturn(List.of(end("PROBATION_END-41", 11), end("CONTRACT_END-22", 24)));
+		when(projects.countActive(null)).thenReturn(30L);
+		when(events.endsWithin30Days(NONE)).thenReturn(List.of(end("PROBATION_END-41", 11), end("CONTRACT_END-22", 24)));
 
 		DashboardSummaryResponse summary = service.summary();
 
@@ -94,7 +94,7 @@ class DashboardServiceTest {
 	/** SCRUM-110: the gender chart keeps what planner gives, «No especificado» included, and only totals. */
 	@Test
 	void buildsTheGenderChart() {
-		when(resources.genderHeadcounts()).thenReturn(List.of(new CategoryHeadcountResponse("F", "Femenino", 70),
+		when(resources.genderHeadcounts(NONE)).thenReturn(List.of(new CategoryHeadcountResponse("F", "Femenino", 70),
 				new CategoryHeadcountResponse("M", "Masculino", 88),
 				new CategoryHeadcountResponse("NO_ESPECIFICADO", "No especificado", 3)));
 

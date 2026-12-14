@@ -51,6 +51,7 @@ class UpcomingEventSpecificationsTest {
 	@AfterEach
 	void cleanUp() {
 		fixture.cleanUp();
+		jdbc.sql("DELETE FROM client_role WHERE name LIKE 'UE %'").update();
 	}
 
 	/** The window keeps the events up to its last day and every passed assignment end. */
@@ -122,6 +123,30 @@ class UpcomingEventSpecificationsTest {
 			.and(type(UpcomingEventType.CONTRACT_END))))
 			.extracting(UpcomingEvent::getProjectName)
 			.containsExactly("UE Portal");
+	}
+
+	/**
+	 * SCRUM-262: with a status or a role, only the ends of the people that match; the contract end of the
+	 * project is left out.
+	 */
+	@Test
+	void filtersByThePeople() {
+		long roleId = jdbc.sql("INSERT INTO client_role (name) VALUES ('UE Tester') RETURNING id")
+			.query(Long.class)
+			.single();
+		jdbc.sql("UPDATE employee SET client_role_id = :role WHERE code = 'UE-4'").param("role", roleId).update();
+		Specification<UpcomingEvent> banesco = UpcomingEventSpecifications.ofClient(fixture.banescoId)
+			.and(UpcomingEventSpecifications.upcoming(TODAY, TODAY.plusDays(30)));
+
+		assertThat(events.findAll(banesco.and(UpcomingEventSpecifications.ofPeople("ACTIVO", null, false))))
+			.extracting(UpcomingEvent::getKind)
+			.containsExactlyInAnyOrder("ASSIGNMENT_END", "PROBATION_END");
+		assertThat(events.findAll(banesco.and(UpcomingEventSpecifications.ofPeople(null, roleId, false))))
+			.extracting(UpcomingEvent::getFullName)
+			.containsOnly("UE Beto");
+		assertThat(events.findAll(banesco.and(UpcomingEventSpecifications.ofPeople(null, null, true)))).isEmpty();
+		assertThat(events.findAll(banesco.and(UpcomingEventSpecifications.ofPeople("LICENCIA", null, false))))
+			.isEmpty();
 	}
 
 	private static Specification<UpcomingEvent> window(int days) {

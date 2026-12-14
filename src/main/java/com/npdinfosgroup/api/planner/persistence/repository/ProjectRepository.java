@@ -36,4 +36,13 @@ public interface ProjectRepository extends JpaRepository<Project, Long> {
 	 */
 	long countByActiveTrue();
 
+	/**
+	 * How many projects of a client are active, for the «Clientes» card of the Tablero filtered by client
+	 * (SCRUM-262).
+	 *
+	 * @param clientId client id
+	 * @return the number of active projects of the client
+	 */
+	long countByActiveTrueAndClient_Id(Long clientId);
+
 }
