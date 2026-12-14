@@ -1,0 +1,111 @@
+package com.npdinfosgroup.api.notifications.service;
+
+import java.util.ArrayList;
+import java.util.List;
+
+import com.npdinfosgroup.api.access.dto.response.ActiveUser;
+import com.npdinfosgroup.api.access.dto.response.UserResponse;
+import com.npdinfosgroup.api.access.service.UserQueryService;
+import com.npdinfosgroup.api.notifications.client.NoticeMailProperties;
+import com.npdinfosgroup.api.notifications.dto.response.NoticeExclusionResponse;
+import com.npdinfosgroup.api.notifications.dto.response.NoticeRoleResponse;
+import com.npdinfosgroup.api.notifications.dto.response.NoticeSettingResponse;
+import com.npdinfosgroup.api.notifications.dto.response.NoticeUserResponse;
+import com.npdinfosgroup.api.notifications.persistence.entity.NoticeExclusion;
+import com.npdinfosgroup.api.notifications.persistence.entity.NoticeSetting;
+import com.npdinfosgroup.api.notifications.persistence.repository.NoticeExclusionRepository;
+import com.npdinfosgroup.api.notifications.persistence.repository.NoticeSettingRepository;
+import com.npdinfosgroup.api.shared.exception.NotFoundException;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+/**
+ * * Reads the settings of the notices for the «Avisos» page ({@code docs/specs/SCRUM-59/design.md} Decision 4):
+ * their send days, their fixed sender and recipients, and their exclusion lists.
+ */
+@Service
+public class NoticeSettingsQueryService {
+
+	private final NoticeSettingRepository settings;
+
+	private final NoticeExclusionRepository exclusions;
+
+	private final UserQueryService users;
+
+	private final NoticeMailProperties mail;
+
+	private final ProbationEndProperties probation;
+
+	/**
+	 * Creates the service.
+	 *
+	 * @param settings the rows of {@code notice_setting}
+	 * @param exclusions the rows of {@code notice_exclusion}
+	 * @param users the platform users, for the recipients and the names
+	 * @param mail the sender
+	 * @param probation the resend interval of the probation end notice
+	 */
+	NoticeSettingsQueryService(NoticeSettingRepository settings, NoticeExclusionRepository exclusions,
+			UserQueryService users, NoticeMailProperties mail, ProbationEndProperties probation) {
+		this.settings = settings;
+		this.exclusions = exclusions;
+		this.users = users;
+		this.mail = mail;
+		this.probation = probation;
+	}
+
+	/**
+	 * One notice with everything its page shows.
+	 *
+	 * @param path the notice in the API, for example {@code client-contract-end}
+	 * @return the notice
+	 * @throws NotFoundException if the path is not one of the three notices
+	 */
+	@Transactional(readOnly = true)
+	public NoticeSettingResponse detail(String path) {
+		return detail(NoticeKind.ofPath(path).orElseThrow(() -> new NotFoundException(path)));
+	}
+
+	/**
+	 * One notice with everything its page shows, also after a change is saved.
+	 *
+	 * @param kind the notice
+	 * @return the notice
+	 */
+	@Transactional(readOnly = true)
+	public NoticeSettingResponse detail(NoticeKind kind) {
+		NoticeSetting setting = setting(kind);
+		List<ActiveUser> to = users.activeUsersWithRole(kind.to());
+		List<ActiveUser> cc = kind.cc().map(users::activeUsersWithRole).orElse(List.of());
+		List<NoticeUserResponse> recipients = new ArrayList<>();
+		to.forEach(user -> recipients.add(recipient(user)));
+		cc.forEach(user -> recipients.add(recipient(user)));
+		return new NoticeSettingResponse(kind.path(), setting.getSendDays(),
+				kind == NoticeKind.PROBATION_END ? probation.resendEveryDays() : null, mail.from(),
+				new NoticeRoleResponse(kind.to().realmName(), to.size()),
+				kind.cc().map(role -> new NoticeRoleResponse(role.realmName(), cc.size())).orElse(null), recipients,
+				exclusions.findByType(kind.type()).stream().map(this::exclusion).toList());
+	}
+
+	/**
+	 * The row of a notice.
+	 *
+	 * @param kind the notice
+	 * @return its settings, seeded by the migration
+	 */
+	NoticeSetting setting(NoticeKind kind) {
+		return settings.findByType(kind.type())
+			.orElseThrow(() -> new IllegalStateException("No notice_setting row for " + kind.type()));
+	}
+
+	private NoticeExclusionResponse exclusion(NoticeExclusion exclusion) {
+		UserResponse user = users.get(exclusion.getAppUserId());
+		return new NoticeExclusionResponse(user.id(), user.fullName(), user.email(), user.role(),
+				users.displayNameOf(exclusion.getExcludedBy()), exclusion.getExcludedAt());
+	}
+
+	private static NoticeUserResponse recipient(ActiveUser user) {
+		return new NoticeUserResponse(user.id(), user.fullName(), user.email(), user.role());
+	}
+
+}
