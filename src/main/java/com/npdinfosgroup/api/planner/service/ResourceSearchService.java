@@ -253,7 +253,8 @@ public class ResourceSearchService {
 				hasProject ? row.getAssignmentStartDate() : null, end, hasProject && end == null,
 				end == null ? null : ChronoUnit.DAYS.between(today, end),
 				hasProject ? new IdName(row.getProjectId(), row.getProjectName()) : null, client(row),
-				hasProject ? row.getProjectActive() : null, version);
+				hasProject ? row.getProjectActive() : null, version, row.getEmail(), row.getPositionName(),
+				row.getWorkModeName());
 	}
 
 	private static IdName client(RosterEntry row) {

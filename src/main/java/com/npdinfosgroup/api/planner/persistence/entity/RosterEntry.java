@@ -25,6 +25,14 @@ public class RosterEntry {
 	@Column(name = "full_name")
 	private String fullName;
 
+	private String email;
+
+	@Column(name = "job_position")
+	private String positionName;
+
+	@Column(name = "work_modality")
+	private String workModeName;
+
 	private Short level;
 
 	@Column(name = "client_role_id")
