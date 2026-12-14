@@ -5,8 +5,8 @@ How: [design.md](design.md).
 
 | # | Branch | Depends on | Estimate | Status |
 |---|--------|------------|----------|--------|
-| 0 | `docs/SCRUM-262-drill-down-filters-spec` | — | 287 lines | In review |
-| 1 | `feature/SCRUM-262-search-role-filters` | PR 0 | ~180 lines | Pending |
+| 0 | `docs/SCRUM-262-drill-down-filters-spec` | — | 287 lines | Merged ([#215](https://github.com/SUCCESS-NPD-InfosGroup-team/NPD-RP-Backend/pull/215)) |
+| 1 | `feature/SCRUM-262-search-role-filters` | PR 0 | 89 lines | In review |
 | 2 | `feature/SCRUM-262-filtered-headcounts` | PR 0 | ~350 lines | Pending |
 | 3 | `feature/SCRUM-262-filtered-projects-ends-genders` | PR 0 | ~290 lines | Pending |
 | 4 | `feature/SCRUM-262-dashboard-filters` | PR 2, PR 3 | ~250 lines | Pending |
