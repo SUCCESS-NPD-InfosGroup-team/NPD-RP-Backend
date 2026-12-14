@@ -12,5 +12,6 @@ public record NoticeSettingResponse(
 		@Schema(description = "Rol del «Para» y cuántos usuarios ACTIVE tiene") NoticeRoleResponse to,
 		@Schema(description = "Rol de la copia; null si el aviso no lleva copia") NoticeRoleResponse cc,
 		@Schema(description = "Usuarios ACTIVE de los roles del aviso: entre ellos se busca a quién excluir") List<NoticeUserResponse> recipients,
-		@Schema(description = "Lista de exclusión, de la más antigua a la más reciente") List<NoticeExclusionResponse> exclusions) {
+		@Schema(description = "Lista de exclusión, de la más antigua a la más reciente") List<NoticeExclusionResponse> exclusions,
+		@Schema(description = "Último cambio guardado; null si nunca se cambió") NoticeLastChangeResponse lastChange) {
 }

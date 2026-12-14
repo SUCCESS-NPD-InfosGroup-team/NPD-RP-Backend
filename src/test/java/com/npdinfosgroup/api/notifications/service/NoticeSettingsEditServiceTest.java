@@ -74,6 +74,7 @@ class NoticeSettingsEditServiceTest {
 		assertThat(saved.sendDays()).containsExactly(20, 10, 5);
 		assertThat(saved.exclusions()).extracting(NoticeExclusionResponse::userId).containsExactlyInAnyOrder(kathya,
 				gisela);
+		assertThat(saved.lastChange().by()).isEqualTo("ops.user");
 		assertThat(settings.sendDays(NoticeType.ASSIGNMENT_END)).containsExactly(20, 10, 5);
 		assertThat(settings.excludedUserIds(NoticeType.ASSIGNMENT_END)).containsExactlyInAnyOrder(kathya, gisela);
 		assertThat(settings.excludedUserIds(NoticeType.CLIENT_CONTRACT_END)).doesNotContain(kathya, gisela);

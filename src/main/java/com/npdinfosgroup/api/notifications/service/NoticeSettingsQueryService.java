@@ -7,8 +7,10 @@ import java.util.List;
 import com.npdinfosgroup.api.access.dto.response.ActiveUser;
 import com.npdinfosgroup.api.access.dto.response.UserResponse;
 import com.npdinfosgroup.api.access.service.UserQueryService;
+import com.npdinfosgroup.api.history.service.AuditService;
 import com.npdinfosgroup.api.notifications.client.NoticeMailProperties;
 import com.npdinfosgroup.api.notifications.dto.response.NoticeExclusionResponse;
+import com.npdinfosgroup.api.notifications.dto.response.NoticeLastChangeResponse;
 import com.npdinfosgroup.api.notifications.dto.response.NoticeRoleResponse;
 import com.npdinfosgroup.api.notifications.dto.response.NoticeSettingResponse;
 import com.npdinfosgroup.api.notifications.dto.response.NoticeSettingSummaryResponse;
@@ -38,6 +40,8 @@ public class NoticeSettingsQueryService {
 
 	private final UserQueryService users;
 
+	private final AuditService audit;
+
 	private final NoticeMailProperties mail;
 
 	private final ProbationEndProperties probation;
@@ -48,14 +52,16 @@ public class NoticeSettingsQueryService {
 	 * @param settings the rows of {@code notice_setting}
 	 * @param exclusions the rows of {@code notice_exclusion}
 	 * @param users the platform users, for the recipients and the names
+	 * @param audit the audit log, for the last change
 	 * @param mail the sender
 	 * @param probation the resend interval of the probation end notice
 	 */
 	NoticeSettingsQueryService(NoticeSettingRepository settings, NoticeExclusionRepository exclusions,
-			UserQueryService users, NoticeMailProperties mail, ProbationEndProperties probation) {
+			UserQueryService users, AuditService audit, NoticeMailProperties mail, ProbationEndProperties probation) {
 		this.settings = settings;
 		this.exclusions = exclusions;
 		this.users = users;
+		this.audit = audit;
 		this.mail = mail;
 		this.probation = probation;
 	}
@@ -103,7 +109,11 @@ public class NoticeSettingsQueryService {
 				kind == NoticeKind.PROBATION_END ? probation.resendEveryDays() : null, mail.from(),
 				new NoticeRoleResponse(kind.to().realmName(), to.size()),
 				kind.cc().map(role -> new NoticeRoleResponse(role.realmName(), cc.size())).orElse(null), recipients,
-				exclusions.findByType(kind.type()).stream().map(this::exclusion).toList());
+				exclusions.findByType(kind.type()).stream().map(this::exclusion).toList(),
+				audit.findLastChange(AUDIT_ENTITY, setting.getId())
+					.map(change -> new NoticeLastChangeResponse(users.displayNameOf(change.actor()),
+							change.occurredAt()))
+					.orElse(null));
 	}
 
 	/**

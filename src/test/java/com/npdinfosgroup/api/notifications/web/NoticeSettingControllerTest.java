@@ -3,6 +3,7 @@ package com.npdinfosgroup.api.notifications.web;
 import static org.springframework.http.HttpHeaders.AUTHORIZATION;
 
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 import com.npdinfosgroup.api.TestSecurityConfiguration;
@@ -16,12 +17,13 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.resttestclient.autoconfigure.AutoConfigureRestTestClient;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
+import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.test.web.servlet.client.RestTestClient;
 
 /**
- * Reading the notice settings through the API (SCRUM-59 design, Decision 4): the three notices, the detail of
- * one with its fixed recipients and its exclusion list, and who can read them (spec CA-08).
+ * The notice settings through the API (SCRUM-59 design, Decision 4): the three notices, the detail of
+ * one with its fixed recipients and its exclusion list, saving one, and who can use them (spec CA-08).
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @AutoConfigureRestTestClient
@@ -94,6 +96,34 @@ class NoticeSettingControllerTest {
 			.jsonPath("$.exclusions").isEmpty();
 	}
 
+	/** Saving answers the notice as saved; an invalid form answers every field error (spec CA-07). */
+	@Test
+	void savesANotice() {
+		try {
+			client.put().uri(SETTINGS + "/probation-end").header(AUTHORIZATION, "Bearer " + ADMIN)
+				.contentType(MediaType.APPLICATION_JSON)
+				.body(Map.of("sendDays", List.of(10), "excludedUserIds", List.of()))
+				.exchange()
+				.expectStatus().isOk()
+				.expectBody()
+				.jsonPath("$.sendDays").isEqualTo(List.of(10))
+				.jsonPath("$.lastChange.by").isEqualTo("operations-administrator.user");
+			client.put().uri(SETTINGS + "/client-contract-end").header(AUTHORIZATION, "Bearer " + ADMIN)
+				.contentType(MediaType.APPLICATION_JSON)
+				.body(Map.of("sendDays", List.of(15, 30)))
+				.exchange()
+				.expectStatus().isBadRequest()
+				.expectBody()
+				.jsonPath("$.code").isEqualTo("VALIDATION_FAILED")
+				.jsonPath("$.errors[0].field").isEqualTo("sendDays[1]")
+				.jsonPath("$.errors[0].message").isEqualTo("Debe ser menor que el aviso anterior.");
+		}
+		finally {
+			jdbc.sql("UPDATE notice_setting SET send_days = '{15}' WHERE type = 'PROBATION_END'").update();
+			jdbc.sql("DELETE FROM audit_log WHERE entity_type = 'notice_setting'").update();
+		}
+	}
+
 	/** Another notice name is 404. */
 	@Test
 	void refusesAnUnknownNotice() {
@@ -108,6 +138,11 @@ class NoticeSettingControllerTest {
 		client.get().uri(SETTINGS + "/assignment-end").header(AUTHORIZATION, "Bearer " + role).exchange()
 			.expectStatus().isForbidden();
 		client.get().uri(SETTINGS).header(AUTHORIZATION, "Bearer " + role).exchange().expectStatus().isForbidden();
+		client.put().uri(SETTINGS + "/assignment-end").header(AUTHORIZATION, "Bearer " + role)
+			.contentType(MediaType.APPLICATION_JSON)
+			.body(Map.of("sendDays", List.of(30, 15, 7)))
+			.exchange()
+			.expectStatus().isForbidden();
 	}
 
 	private RestTestClient.ResponseSpec get(String uri) {
