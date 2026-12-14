@@ -28,6 +28,7 @@ AppUserRepository.findByRoleAndStateOrderByEmail(role, ACTIVE)   access.persiste
 | `NoticeRecipients` | `notifications.service` | New: the addresses of a role for a notice. |
 | `ClientContractEndRule`, `ProbationEndRule`, `AssignmentEndRule` | `notifications.service` | Read the recipients from `NoticeRecipients`. |
 | `ClientContractEndProperties`, `ProbationEndProperties`, `AssignmentEndProperties` | `notifications.service` | Lose the recipient lists; keep thresholds and form. |
+| `NoticeCandidate` | `notifications.service` | Accepts an empty `to` (Decision 4). |
 | `EmailMessage` | `notifications.dto` | Rejects more than 50 recipients. |
 | `V23__notice_recipients_text.sql` | migration | `notice.recipients` and `notice.cc` become `text`. |
 
@@ -87,7 +88,8 @@ Both are checked in one place, `EmailMessage`, which already rejects an empty `t
 with the reason in `last_error` and an `ERROR` log line, without retries. So:
 
 - **No recipient (spec CA-06).** When there is no Operations user, the rule still returns the candidate
-  with an empty `to`; it is recorded, and its delivery fails with «An e-mail needs at least one recipient».
+  with an empty `to` (so `NoticeCandidate` no longer rejects it); it is recorded with `recipients = ''`, and
+  its delivery fails with «An e-mail needs at least one recipient».
   Not recording it would hide the problem: the bell and the log would show nothing. The rule also writes a
   warning naming the notice.
 - **More than 50 (spec CA-07).** New check in the `EmailMessage` constructor:
