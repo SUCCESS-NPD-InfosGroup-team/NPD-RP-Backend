@@ -1,5 +1,6 @@
 package com.npdinfosgroup.api.insights.service;
 
+import static com.npdinfosgroup.api.planner.dto.request.ResourceCountFilter.NONE;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
@@ -40,11 +41,11 @@ class DashboardServiceTest {
 	/** The mockup figures: every card and every client, in the order planner gives them. */
 	@Test
 	void buildsTheCardsAndTheChart() {
-		when(resources.clientHeadcounts()).thenReturn(List.of(new ClientHeadcountResponse(4, "BLADEX", false, 24),
+		when(resources.clientHeadcounts(NONE)).thenReturn(List.of(new ClientHeadcountResponse(4, "BLADEX", false, 24),
 				new ClientHeadcountResponse(1, "NPD-ADMINISTRACION", true, 9),
 				new ClientHeadcountResponse(7, "TIGO", false, 9)));
-		when(resources.countCurrent()).thenReturn(161L);
-		when(resources.countCurrentWithoutClientRole()).thenReturn(46L);
+		when(resources.countCurrent(NONE)).thenReturn(161L);
+		when(resources.countCurrentWithoutClientRole(NONE)).thenReturn(46L);
 		when(projects.countActive()).thenReturn(30L);
 		when(events.endsWithin30Days()).thenReturn(List.of(end("PROBATION_END-41", 11), end("CONTRACT_END-22", 24)));
 
@@ -61,7 +62,7 @@ class DashboardServiceTest {
 	/** CA-05: without collaborators, no clients and every number in 0, with no division by zero. */
 	@Test
 	void answersWithZerosWithoutCollaborators() {
-		when(resources.clientHeadcounts()).thenReturn(List.of());
+		when(resources.clientHeadcounts(NONE)).thenReturn(List.of());
 
 		DashboardSummaryResponse summary = service.summary();
 
@@ -74,11 +75,11 @@ class DashboardServiceTest {
 	/** The bars by status, situation and role keep what planner gives: code, label, count and order. */
 	@Test
 	void buildsTheChartsByStatusSituationAndRole() {
-		when(resources.statusHeadcounts()).thenReturn(List.of(new CategoryHeadcountResponse("ACTIVO", "Activo", 160),
+		when(resources.statusHeadcounts(NONE)).thenReturn(List.of(new CategoryHeadcountResponse("ACTIVO", "Activo", 160),
 				new CategoryHeadcountResponse("BAJA", "Baja", 1)));
-		when(resources.situationHeadcounts())
+		when(resources.situationHeadcounts(NONE))
 			.thenReturn(List.of(new CategoryHeadcountResponse("LIDER_NPD", "Líder NPD", 1)));
-		when(resources.roleHeadcounts()).thenReturn(List.of(new RoleHeadcountResponse(3, "QA Funcional", 72),
+		when(resources.roleHeadcounts(NONE)).thenReturn(List.of(new RoleHeadcountResponse(3, "QA Funcional", 72),
 				new RoleHeadcountResponse(5, "QA Automatizador", 20)));
 
 		DashboardSummaryResponse summary = service.summary();

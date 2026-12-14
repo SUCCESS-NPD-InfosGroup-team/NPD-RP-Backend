@@ -1,5 +1,6 @@
 package com.npdinfosgroup.api.planner.service;
 
+import static com.npdinfosgroup.api.planner.dto.request.ResourceCountFilter.NONE;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.sql.Types;
@@ -42,8 +43,8 @@ class CurrentResourceCountTest {
 	 */
 	@Test
 	void countsTheCurrentCollaboratorsAndThoseWithoutARole() {
-		long current = service.countCurrent();
-		long withoutRole = service.countCurrentWithoutClientRole();
+		long current = service.countCurrent(NONE);
+		long withoutRole = service.countCurrentWithoutClientRole(NONE);
 		long positionId = insert("INSERT INTO job_position (name) VALUES ('CR Analista') RETURNING id");
 		long roleId = insert("INSERT INTO client_role (name) VALUES ('CR Developer') RETURNING id");
 
@@ -52,8 +53,8 @@ class CurrentResourceCountTest {
 		insertEmployee("CR-3", positionId, "LICENCIA", null);
 		insertEmployee("CR-4", positionId, "BAJA", null);
 
-		assertThat(service.countCurrent()).isEqualTo(current + 3);
-		assertThat(service.countCurrentWithoutClientRole()).isEqualTo(withoutRole + 2);
+		assertThat(service.countCurrent(NONE)).isEqualTo(current + 3);
+		assertThat(service.countCurrentWithoutClientRole(NONE)).isEqualTo(withoutRole + 2);
 	}
 
 	private long insert(String sql) {

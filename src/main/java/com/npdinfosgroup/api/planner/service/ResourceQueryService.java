@@ -8,6 +8,7 @@ import java.util.Map;
 import java.util.stream.Collectors;
 
 import com.npdinfosgroup.api.history.service.AuditService;
+import com.npdinfosgroup.api.planner.dto.request.ResourceCountFilter;
 import com.npdinfosgroup.api.planner.dto.response.CategoryHeadcountResponse;
 import com.npdinfosgroup.api.planner.dto.response.ClientHeadcountResponse;
 import com.npdinfosgroup.api.planner.dto.response.IdName;
@@ -116,24 +117,30 @@ public class ResourceQueryService {
 
 	/**
 	 * How many current collaborators there are, for the «Recursos activos» card of the Tablero
-	 * (SCRUM-256): everyone not on Baja, Licencia included, with or without a project.
+	 * (SCRUM-256): everyone not on Baja, Licencia included, with or without a project, among the people
+	 * that match the filters.
 	 *
+	 * @param filter the filters of the Tablero (SCRUM-262), or {@link ResourceCountFilter#NONE}
 	 * @return the number of collaborators
 	 */
 	@Transactional(readOnly = true)
-	public long countCurrent() {
-		return employees.countByStatus_CodeNot(ResourceRequestValidator.TERMINATED);
+	public long countCurrent(ResourceCountFilter filter) {
+		return roster.countCurrent(ResourceRequestValidator.TERMINATED,
+				filter.clientId(), filter.status(), filter.clientRoleId(), filter.withoutClientRole());
 	}
 
 	/**
 	 * How many current collaborators have no role in the client, for the «Rol no especificado» card of
-	 * the Tablero (SCRUM-256). Same people as {@link #countCurrent()}.
+	 * the Tablero (SCRUM-256). Same people as {@link #countCurrent(ResourceCountFilter)}; with a role in the
+	 * filter, nobody.
 	 *
+	 * @param filter the filters of the Tablero (SCRUM-262), or {@link ResourceCountFilter#NONE}
 	 * @return the number of collaborators without a role
 	 */
 	@Transactional(readOnly = true)
-	public long countCurrentWithoutClientRole() {
-		return employees.countByClientRoleIdIsNullAndStatus_CodeNot(ResourceRequestValidator.TERMINATED);
+	public long countCurrentWithoutClientRole(ResourceCountFilter filter) {
+		return roster.countCurrent(ResourceRequestValidator.TERMINATED,
+				filter.clientId(), filter.status(), filter.clientRoleId(), true);
 	}
 
 	/**
@@ -155,12 +162,14 @@ public class ResourceQueryService {
 	 * (SCRUM-256). Baja is left out and Licencia counted; each count equals what Recursos lists when
 	 * filtered by that client without Baja. The imported «No especificado» client, inactive, is not a bar.
 	 *
+	 * @param filter the filters of the Tablero (SCRUM-262), or {@link ResourceCountFilter#NONE}
 	 * @return one entry per client with collaborators, from the largest to the smallest, ties by name;
 	 * empty without collaborators
 	 */
 	@Transactional(readOnly = true)
-	public List<ClientHeadcountResponse> clientHeadcounts() {
-		return roster.countByClient(ResourceRequestValidator.TERMINATED)
+	public List<ClientHeadcountResponse> clientHeadcounts(ResourceCountFilter filter) {
+		return roster.countByClient(ResourceRequestValidator.TERMINATED,
+				filter.clientId(), filter.status(), filter.clientRoleId(), filter.withoutClientRole())
 			.stream()
 			.map(row -> new ClientHeadcountResponse(row.clientId(), row.clientName(), row.internal(),
 					row.resources()))
@@ -171,11 +180,13 @@ public class ResourceQueryService {
 	 * How many records each Estado has, for the «Recursos por estado» chart of the Tablero (SCRUM-258).
 	 * Every record counts, Baja included, and every status of the catalog is returned, 0 included.
 	 *
+	 * @param filter the filters of the Tablero (SCRUM-262), or {@link ResourceCountFilter#NONE}
 	 * @return one entry per status, in the catalog order (Activo, Licencia, Baja), with its catalog name
 	 */
 	@Transactional(readOnly = true)
-	public List<CategoryHeadcountResponse> statusHeadcounts() {
-		return statuses.headcounts()
+	public List<CategoryHeadcountResponse> statusHeadcounts(ResourceCountFilter filter) {
+		return statuses
+			.headcounts(filter.clientId(), filter.status(), filter.clientRoleId(), filter.withoutClientRole())
 			.stream()
 			.map(row -> new CategoryHeadcountResponse(row.code(), row.name(), row.resources()))
 			.toList();
@@ -184,13 +195,15 @@ public class ResourceQueryService {
 	/**
 	 * How many current collaborators each situation has, for the «Recursos por situación» chart of the
 	 * Tablero (SCRUM-258). Baja is left out and Licencia counted, so the four add up to
-	 * {@link #countCurrent()}.
+	 * {@link #countCurrent(ResourceCountFilter)}.
 	 *
+	 * @param filter the filters of the Tablero (SCRUM-262), or {@link ResourceCountFilter#NONE}
 	 * @return the four situations in their chart order, each with its label and 0 when nobody is there
 	 */
 	@Transactional(readOnly = true)
-	public List<CategoryHeadcountResponse> situationHeadcounts() {
-		Map<String, Long> counts = roster.countBySituation(ResourceRequestValidator.TERMINATED)
+	public List<CategoryHeadcountResponse> situationHeadcounts(ResourceCountFilter filter) {
+		Map<String, Long> counts = roster.countBySituation(ResourceRequestValidator.TERMINATED,
+				filter.clientId(), filter.status(), filter.clientRoleId(), filter.withoutClientRole())
 			.stream()
 			.collect(Collectors.toMap(CodeHeadcount::code, CodeHeadcount::resources));
 		Locale locale = LocaleContextHolder.getLocale();
@@ -202,15 +215,18 @@ public class ResourceQueryService {
 
 	/**
 	 * How many current collaborators each role in the client has, for the «Recursos por rol» chart of the
-	 * Tablero (SCRUM-258). People without a role are {@link #countCurrentWithoutClientRole()}, so the roles
-	 * plus it add up to {@link #countCurrent()}.
+	 * Tablero (SCRUM-258). People without a role are
+	 * {@link #countCurrentWithoutClientRole(ResourceCountFilter)}, so the roles plus it add up to
+	 * {@link #countCurrent(ResourceCountFilter)}.
 	 *
+	 * @param filter the filters of the Tablero (SCRUM-262), or {@link ResourceCountFilter#NONE}
 	 * @return one entry per role with collaborators, from the largest to the smallest, ties by name; empty
 	 * without collaborators with a role
 	 */
 	@Transactional(readOnly = true)
-	public List<RoleHeadcountResponse> roleHeadcounts() {
-		return roster.countByClientRole(ResourceRequestValidator.TERMINATED)
+	public List<RoleHeadcountResponse> roleHeadcounts(ResourceCountFilter filter) {
+		return roster.countByClientRole(ResourceRequestValidator.TERMINATED,
+				filter.clientId(), filter.status(), filter.clientRoleId(), filter.withoutClientRole())
 			.stream()
 			.map(row -> new RoleHeadcountResponse(row.roleId(), row.roleName(), row.resources()))
 			.toList();
@@ -220,7 +236,7 @@ public class ResourceQueryService {
 	 * How many current collaborators each gender has, for the «Distribución por género» chart of the
 	 * Tablero (SCRUM-110). Baja is left out and Licencia counted. People without a gender, or with an
 	 * inactive one, are not dropped: they are the «No especificado» entry, so every entry adds up to
-	 * {@link #countCurrent()}.
+	 * {@link #countCurrent(ResourceCountFilter)}.
 	 *
 	 * @return every active gender of the catalog in its order (F, M), 0 included, then «No especificado»,
 	 * also with 0 when nobody is there
