@@ -48,7 +48,7 @@ contract ends**.
 | CA-03 | End date changes | If Operations changes the contract end, nothing more is sent for the old date, and the 30- and 15-day notices apply again to the new date. A date moved to the past or removed sends nothing. |
 | CA-04 | Several clients the same day | Every project that reaches a threshold that day gets its notice; none is lost, and one project failing to render does not stop the others. **One e-mail per project** until the client says otherwise (open question Q-1). |
 | CA-05 | Project without client contract end | A project without a contract end (or an inactive project) sends nothing and causes no error. |
-| CA-06 | Recipients missing | If no Sales recipient is configured, the notice goes to Operations only, its subject is marked «sin destinatario de Sales», and a warning is written to the log. The notice is still recorded like any other. |
+| CA-06 | Recipients missing | **Replaced by [SCRUM-313](../SCRUM-313/spec.md) CA-05:** with no ACTIVE Customer Success user, the notice goes to Operations only, marked «[Sin destinatario de Customer Success]». Original text: if no Sales recipient is configured, the notice goes to Operations only, its subject is marked «sin destinatario de Sales», and a warning is written to the log. The notice is still recorded like any other. |
 | CA-07 | Daily job does not duplicate | Already guaranteed by SCRUM-27: the same project, end date and step is never sent twice, even after a retry, a restart or a manual run. |
 | CA-08 | E-mail delivery failure | Already guaranteed by SCRUM-27: the failure is logged and retried, and one e-mail arrives once the service is back. |
 | CA-09 | Only two notices per end date | After step 2 (15 days), nothing else is sent for that end date, on any later day, including the end date itself and after it. |
@@ -84,6 +84,6 @@ step 2. Nothing is sent once the end date has passed.
 | # | Question | Assumption until answered |
 |---|----------|---------------------------|
 | Q-1 | CA-04: one e-mail per project, or one e-mail per day grouping every client? | One per project: each notice has its own record, retry and log line, as SCRUM-27 expects. |
-| Q-2 | CA-06: does the notice go to every user with the Sales / Customer Success role, or to specific addresses? | Specific addresses in settings (`SALES` list), since Sales users may not have an e-mail in the platform. |
+| Q-2 | CA-06: does the notice go to every user with the Sales / Customer Success role, or to specific addresses? | **Answered (2026-12-14, [SCRUM-313](../SCRUM-313/spec.md)):** to every ACTIVE `customer-success` user, with every ACTIVE `operations-administrator` in copy; Sales and Customer Success are the same role. The fixed addresses in settings were the assumption until then. |
 | Q-3 | CA-10: approved subject wording. | «Fin de contrato próximo: {cliente} · {proyecto} ({n} días)». |
 | Q-4 | Does an internal client (Infosgroup's own projects) get the notice? | Yes: the rule does not distinguish internal clients. |
