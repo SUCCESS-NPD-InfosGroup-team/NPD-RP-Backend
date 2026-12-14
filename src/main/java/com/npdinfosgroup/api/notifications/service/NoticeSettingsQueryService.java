@@ -29,6 +29,9 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class NoticeSettingsQueryService {
 
+	/** Audited table of the settings, as {@code audit_log.entity_type}. */
+	static final String AUDIT_ENTITY = "notice_setting";
+
 	private final NoticeSettingRepository settings;
 
 	private final NoticeExclusionRepository exclusions;
@@ -79,7 +82,7 @@ public class NoticeSettingsQueryService {
 	 */
 	@Transactional(readOnly = true)
 	public NoticeSettingResponse detail(String path) {
-		return detail(NoticeKind.ofPath(path).orElseThrow(() -> new NotFoundException(path)));
+		return detail(kindOf(path));
 	}
 
 	/**
@@ -101,6 +104,17 @@ public class NoticeSettingsQueryService {
 				new NoticeRoleResponse(kind.to().realmName(), to.size()),
 				kind.cc().map(role -> new NoticeRoleResponse(role.realmName(), cc.size())).orElse(null), recipients,
 				exclusions.findByType(kind.type()).stream().map(this::exclusion).toList());
+	}
+
+	/**
+	 * The notice of a path value.
+	 *
+	 * @param path the notice in the API
+	 * @return the notice
+	 * @throws NotFoundException if the path is not one of the three notices
+	 */
+	NoticeKind kindOf(String path) {
+		return NoticeKind.ofPath(path).orElseThrow(() -> new NotFoundException(path));
 	}
 
 	/**

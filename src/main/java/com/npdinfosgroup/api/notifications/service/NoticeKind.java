@@ -8,19 +8,19 @@ import com.npdinfosgroup.api.shared.security.Role;
 
 /**
  * The three configurable notices as the «Avisos» page names them ({@code docs/specs/SCRUM-59/design.md}
- * Decision 4): their path in the API and the roles they go to (SCRUM-313).
+ * Decision 4): their path in the API, the roles they go to (SCRUM-313) and their send days (Decision 2).
  */
 public enum NoticeKind {
 
 	/** Client contract end (HU-01): to Customer Success, Operations in copy. */
 	CLIENT_CONTRACT_END("client-contract-end", NoticeType.CLIENT_CONTRACT_END, Role.CUSTOMER_SUCCESS,
-			Role.OPERATIONS_ADMINISTRATOR),
+			Role.OPERATIONS_ADMINISTRATOR, 2, 365),
 
 	/** Probation end (HU-02): to Operations. */
-	PROBATION_END("probation-end", NoticeType.PROBATION_END, Role.OPERATIONS_ADMINISTRATOR, null),
+	PROBATION_END("probation-end", NoticeType.PROBATION_END, Role.OPERATIONS_ADMINISTRATOR, null, 1, 89),
 
 	/** Assignment end (HU-03): to Customer Success. */
-	ASSIGNMENT_END("assignment-end", NoticeType.ASSIGNMENT_END, Role.CUSTOMER_SUCCESS, null);
+	ASSIGNMENT_END("assignment-end", NoticeType.ASSIGNMENT_END, Role.CUSTOMER_SUCCESS, null, 3, 365);
 
 	private final String path;
 
@@ -30,11 +30,17 @@ public enum NoticeKind {
 
 	private final Role cc;
 
-	NoticeKind(String path, NoticeType type, Role to, Role cc) {
+	private final int sendDayCount;
+
+	private final int maxDays;
+
+	NoticeKind(String path, NoticeType type, Role to, Role cc, int sendDayCount, int maxDays) {
 		this.path = path;
 		this.type = type;
 		this.to = to;
 		this.cc = cc;
+		this.sendDayCount = sendDayCount;
+		this.maxDays = maxDays;
 	}
 
 	/**
@@ -81,6 +87,25 @@ public enum NoticeKind {
 	 */
 	public Optional<Role> cc() {
 		return Optional.ofNullable(cc);
+	}
+
+	/**
+	 * How many send days the notice has: two for the contract end, one for the probation, three reminders for
+	 * the assignment end.
+	 *
+	 * @return 2, 1 or 3
+	 */
+	public int sendDayCount() {
+		return sendDayCount;
+	}
+
+	/**
+	 * The most days before the end date a notice can be sent.
+	 *
+	 * @return 365, or 89 for the probation, which lasts 90 days
+	 */
+	public int maxDays() {
+		return maxDays;
 	}
 
 }
