@@ -145,13 +145,15 @@ public class ProjectQueryService {
 
 	/**
 	 * How many projects are active, with or without a team, for the «Clientes» card of the Tablero
-	 * (SCRUM-256): the same projects as the «Proyectos» KPI of the projects list without filters.
+	 * (SCRUM-256): the same projects as the «Proyectos» KPI of the projects list without filters, or only
+	 * those of one client (SCRUM-262).
 	 *
+	 * @param clientId only the projects of this client, or {@code null} for every client
 	 * @return the number of active projects
 	 */
 	@Transactional(readOnly = true)
-	public long countActive() {
-		return projects.countByActiveTrue();
+	public long countActive(Long clientId) {
+		return clientId == null ? projects.countByActiveTrue() : projects.countByActiveTrueAndClient_Id(clientId);
 	}
 
 	/**

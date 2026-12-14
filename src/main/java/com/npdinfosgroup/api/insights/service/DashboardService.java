@@ -66,17 +66,17 @@ public class DashboardService {
 			.toList();
 		long activeResources = resources.countCurrent(filter);
 		long withoutClientRole = resources.countCurrentWithoutClientRole(filter);
-		List<UpcomingEventResponse> upcomingEnds = events.endsWithin30Days();
-		DashboardIndicators indicators = new DashboardIndicators(activeResources, clients.size(), projects.countActive(),
-				internalClients, upcomingEnds.size(), withoutClientRole,
+		List<UpcomingEventResponse> upcomingEnds = events.endsWithin30Days(filter);
+		DashboardIndicators indicators = new DashboardIndicators(activeResources, clients.size(),
+				projects.countActive(filter.clientId()), internalClients, upcomingEnds.size(), withoutClientRole,
 				percentOf(withoutClientRole, activeResources));
 		List<RoleResources> roles = resources.roleHeadcounts(filter)
 			.stream()
 			.map(role -> new RoleResources(role.id(), role.name(), role.resources()))
 			.toList();
 		return new DashboardSummaryResponse(indicators, clients, categories(resources.statusHeadcounts(filter)),
-				categories(resources.situationHeadcounts(filter)), roles, categories(resources.genderHeadcounts()),
-				upcomingEnds);
+				categories(resources.situationHeadcounts(filter)), roles,
+				categories(resources.genderHeadcounts(filter)), upcomingEnds);
 	}
 
 	/**

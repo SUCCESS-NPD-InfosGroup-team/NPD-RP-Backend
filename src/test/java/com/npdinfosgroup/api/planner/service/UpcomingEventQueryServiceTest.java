@@ -1,5 +1,6 @@
 package com.npdinfosgroup.api.planner.service;
 
+import static com.npdinfosgroup.api.planner.dto.request.ResourceCountFilter.NONE;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.tuple;
@@ -18,6 +19,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
 
+import com.npdinfosgroup.api.planner.dto.request.ResourceCountFilter;
 import com.npdinfosgroup.api.planner.dto.request.UpcomingEventCriteria;
 import com.npdinfosgroup.api.planner.dto.request.UpcomingEventType;
 import com.npdinfosgroup.api.planner.dto.response.EventNoticeResponse;
@@ -165,7 +167,7 @@ class UpcomingEventQueryServiceTest {
 		when(events.findBy(any(Specification.class), any(Function.class)))
 			.thenAnswer(call -> call.<Function<SpecificationFluentQuery<UpcomingEvent>, ?>>getArgument(1).apply(query));
 
-		List<UpcomingEventResponse> ends = service.endsWithin30Days();
+		List<UpcomingEventResponse> ends = service.endsWithin30Days(NONE);
 
 		assertThat(ends).extracting(UpcomingEventResponse::id, UpcomingEventResponse::type,
 				UpcomingEventResponse::daysRemaining)
@@ -175,6 +177,23 @@ class UpcomingEventQueryServiceTest {
 		verify(query).sortBy(Sort.by("date", "id"));
 		verify(query, never()).limit(anyInt());
 		verify(events, never()).count(any(Specification.class));
+	}
+
+	/** SCRUM-262: with every filter of the Tablero, the query still returns the ends it finds. */
+	@Test
+	@SuppressWarnings("unchecked")
+	void filtersTheEndsOfTheTablero() {
+		UpcomingEvent probation = event("PROBATION_END-2", "PROBATION_END", TODAY.plusDays(11), 2L);
+		SpecificationFluentQuery<UpcomingEvent> query = mock();
+		when(query.sortBy(any(Sort.class))).thenReturn(query);
+		when(query.all()).thenReturn(List.of(probation));
+		when(events.findBy(any(Specification.class), any(Function.class)))
+			.thenAnswer(call -> call.<Function<SpecificationFluentQuery<UpcomingEvent>, ?>>getArgument(1).apply(query));
+
+		assertThat(service.endsWithin30Days(new ResourceCountFilter(4L, "ACTIVO", null, false)))
+			.extracting(UpcomingEventResponse::id)
+			.containsExactly("PROBATION_END-2");
+		assertThat(service.endsWithin30Days(new ResourceCountFilter(null, null, null, true))).hasSize(1);
 	}
 
 	/** The ends are the contract, assignment and probation ends; vacation starts are not ends. */

@@ -165,14 +165,23 @@ public interface EmployeeRepository extends JpaRepository<Employee, Long>, Emplo
 	/**
 	 * How many employees without a gender, or with an inactive one such as an imported «No especificado»,
 	 * do not have a status, for the «No especificado» part of the gender chart of the Tablero (SCRUM-110).
+	 * Only the people of {@code resource_v} that match the filters of the Tablero (SCRUM-262) count.
 	 *
 	 * @param excludedStatus status code of the employees left out (Baja)
+	 * @param clientId only the people of this client, or {@code null} for every client
+	 * @param status only the people with this status code, or {@code null} for every status
+	 * @param clientRoleId only the people with this role in the client, or {@code null} for every role
+	 * @param withoutClientRole {@code true} for only the people without a role in the client
 	 * @return the number of employees
 	 */
 	@Query("""
-			SELECT count(e) FROM Employee e JOIN e.status s LEFT JOIN e.gender g
-			WHERE (g.id IS NULL OR g.active = false) AND s.code <> :excludedStatus""")
-	long countWithoutActiveGender(@Param("excludedStatus") String excludedStatus);
+			SELECT count(e) FROM Employee e LEFT JOIN e.gender g
+			WHERE (g.id IS NULL OR g.active = false) AND e.id IN (SELECT r.id FROM RosterEntry r
+			      WHERE r.statusCode <> :excludedStatus""" + RosterEntryRepository.FILTERS + """
+			)""")
+	long countWithoutActiveGender(@Param("excludedStatus") String excludedStatus,
+			@Param("clientId") Long clientId, @Param("status") String status,
+			@Param("clientRoleId") Long clientRoleId, @Param("withoutClientRole") boolean withoutClientRole);
 
 	/**
 	 * The employee records of some NPD lead users, each with how many collaborators still have them as

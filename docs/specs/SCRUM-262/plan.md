@@ -6,13 +6,13 @@ How: [design.md](design.md).
 | # | Branch | Depends on | Estimate | Status |
 |---|--------|------------|----------|--------|
 | 0 | `docs/SCRUM-262-drill-down-filters-spec` | — | 287 lines | Merged ([#215](https://github.com/SUCCESS-NPD-InfosGroup-team/NPD-RP-Backend/pull/215)) |
-| 1 | `feature/SCRUM-262-search-role-filters` | PR 0 | 89 lines | In review |
+| 1 | `feature/SCRUM-262-search-role-filters` | PR 0 | 89 lines | Merged ([#216](https://github.com/SUCCESS-NPD-InfosGroup-team/NPD-RP-Backend/pull/216)) |
 | 2 | `feature/SCRUM-262-filtered-headcounts` | PR 0 | 321 lines | In review |
-| 3 | `feature/SCRUM-262-filtered-projects-ends-genders` | PR 0 | ~290 lines | Pending |
+| 3 | `feature/SCRUM-262-filtered-projects-ends-genders` | PR 2 | 235 lines | In review |
 | 4 | `feature/SCRUM-262-dashboard-filters` | PR 2, PR 3 | ~250 lines | Pending |
 
-PRs 1, 2 and 3 are independent after PR 0; PR 4 needs 2 and 3. The frontend can build the drill-down as
-soon as PR 1 is merged.
+PRs 1 and 2 are independent after PR 0; PR 3 uses the `ResourceCountFilter` of PR 2; PR 4 needs 2 and 3.
+The frontend can build the drill-down as soon as PR 1 is merged.
 
 ## 0. Spec, design and plan — docs
 

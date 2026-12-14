@@ -132,12 +132,16 @@ class ProjectQueryServiceTest {
 		assertThatThrownBy(() -> service.get(9L)).isInstanceOf(NotFoundException.class);
 	}
 
-	/** The «Clientes» card of the Tablero (SCRUM-256) counts every active project, with or without a team. */
+	/** The «Clientes» card of the Tablero (SCRUM-256) counts every active project, with or without a team,
+	 * or those of one client (SCRUM-262). */
 	@Test
 	void countsTheActiveProjects() {
 		when(projects.countByActiveTrue()).thenReturn(30L);
 
-		assertThat(service.countActive()).isEqualTo(30);
+		when(projects.countByActiveTrueAndClient_Id(4L)).thenReturn(3L);
+
+		assertThat(service.countActive(null)).isEqualTo(30);
+		assertThat(service.countActive(4L)).isEqualTo(3);
 	}
 
 	/** Blank text does not filter; the rest is stripped and cut at 150 characters. */

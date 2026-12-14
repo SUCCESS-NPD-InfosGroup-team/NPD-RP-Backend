@@ -148,18 +148,18 @@ class ResourceQueryServiceTest {
 	 */
 	@Test
 	void returnsTheGendersThenNotSpecified() {
-		when(genders.activeHeadcounts("BAJA")).thenReturn(List.of(new CodeHeadcount("F", "Femenino", 70),
+		when(genders.activeHeadcounts("BAJA", null, null, null, false)).thenReturn(List.of(new CodeHeadcount("F", "Femenino", 70),
 				new CodeHeadcount("M", "Masculino", 88)));
-		when(employees.countWithoutActiveGender("BAJA")).thenReturn(3L);
+		when(employees.countWithoutActiveGender("BAJA", null, null, null, false)).thenReturn(3L);
 		when(messages.getMessage(eq("resource.gender.NO_ESPECIFICADO"), isNull(), any(), any()))
 			.thenReturn("No especificado");
 
-		assertThat(service.genderHeadcounts()).containsExactly(new CategoryHeadcountResponse("F", "Femenino", 70),
+		assertThat(service.genderHeadcounts(NONE)).containsExactly(new CategoryHeadcountResponse("F", "Femenino", 70),
 				new CategoryHeadcountResponse("M", "Masculino", 88),
 				new CategoryHeadcountResponse("NO_ESPECIFICADO", "No especificado", 3));
 
-		when(employees.countWithoutActiveGender("BAJA")).thenReturn(0L);
-		assertThat(service.genderHeadcounts()).last()
+		when(employees.countWithoutActiveGender("BAJA", null, null, null, false)).thenReturn(0L);
+		assertThat(service.genderHeadcounts(NONE)).last()
 			.isEqualTo(new CategoryHeadcountResponse("NO_ESPECIFICADO", "No especificado", 0));
 	}
 
