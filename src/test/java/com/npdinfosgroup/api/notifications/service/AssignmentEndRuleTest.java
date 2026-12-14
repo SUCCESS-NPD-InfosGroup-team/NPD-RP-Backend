@@ -12,6 +12,7 @@ import com.npdinfosgroup.api.notifications.dto.NoticeContent;
 import com.npdinfosgroup.api.notifications.persistence.entity.NoticeType;
 import com.npdinfosgroup.api.planner.dto.response.AssignmentEndingResource;
 import com.npdinfosgroup.api.planner.service.ResourceSearchService;
+import com.npdinfosgroup.api.shared.security.Role;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
@@ -20,7 +21,7 @@ import org.springframework.context.support.ResourceBundleMessageSource;
 /**
  * The assignment end reminder of HE-04-HU-03 ({@code docs/specs/SCRUM-244/design.md}), with the planner
  * mocked and the real texts of {@code messages.properties}: the step for the days left, the grouping by
- * client and date, the recipients and the content of the e-mail.
+ * client and date, the recipients by role with the users mocked (SCRUM-313) and the content of the e-mail.
  */
 class AssignmentEndRuleTest {
 
@@ -31,6 +32,8 @@ class AssignmentEndRuleTest {
 	private static final List<String> OPERATIONS = List.of("operaciones.npd@infosgroup.com");
 
 	private final ResourceSearchService resources = mock(ResourceSearchService.class);
+
+	private final NoticeRecipients recipients = mock(NoticeRecipients.class);
 
 	/** One step per reminder reached: 1 from 30 to 16 days left, 2 from 15 to 8, 3 from 7 to the end date. */
 	@ParameterizedTest
@@ -82,7 +85,7 @@ class AssignmentEndRuleTest {
 		assertThat(content.actionUrl()).isEqualTo("https://npd.example.com/arribos-proximos");
 	}
 
-	/** Spec CA-14: without Customer Success it goes to Operations, marked; no button without frontend URL. */
+	/** SCRUM-313 CA-05: without Customer Success users it goes to Operations, marked; no button without URL. */
 	@Test
 	void goesToOperationsWithoutCustomerSuccess() {
 		due(assignment(1, "Ana Torres", 7, "Portal", 15));
@@ -93,6 +96,14 @@ class AssignmentEndRuleTest {
 		assertThat(notice.subject())
 			.isEqualTo("[Sin destinatario de Customer Success] Asignaciones por terminar: BANESCO · 16/12/2026 (15 días)");
 		assertThat(notice.content().actionUrl()).isNull();
+	}
+
+	/** SCRUM-313 CA-06: with no user at all the reminder is still built, with no recipient, so it is logged. */
+	@Test
+	void hasNoRecipientWithoutUsers() {
+		due(assignment(1, "Ana Torres", 7, "Portal", 15));
+
+		assertThat(rule(List.of(), List.of(), "").dueOn(TODAY).getFirst().to()).isEmpty();
 	}
 
 	/** The later reminders name the real days left, also one day and the end date itself; no lead shows «—». */
@@ -135,12 +146,17 @@ class AssignmentEndRuleTest {
 	}
 
 	private AssignmentEndRule rule(List<String> customerSuccess, String frontendUrl) {
+		return rule(customerSuccess, OPERATIONS, frontendUrl);
+	}
+
+	private AssignmentEndRule rule(List<String> customerSuccess, List<String> operations, String frontendUrl) {
+		when(recipients.of(Role.CUSTOMER_SUCCESS)).thenReturn(customerSuccess);
+		when(recipients.of(Role.OPERATIONS_ADMINISTRATOR)).thenReturn(operations);
 		ResourceBundleMessageSource messages = new ResourceBundleMessageSource();
 		messages.setBasename("messages");
 		messages.setDefaultEncoding("UTF-8");
 		messages.setFallbackToSystemLocale(false);
-		return new AssignmentEndRule(resources,
-				new AssignmentEndProperties(customerSuccess, OPERATIONS, List.of(30, 15, 7)),
+		return new AssignmentEndRule(resources, new AssignmentEndProperties(List.of(30, 15, 7)), recipients,
 				new NoticeLinkProperties(frontendUrl), messages);
 	}
 

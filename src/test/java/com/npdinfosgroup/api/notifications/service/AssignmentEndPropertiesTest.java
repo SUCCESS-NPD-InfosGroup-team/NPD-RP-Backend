@@ -22,8 +22,6 @@ class AssignmentEndPropertiesTest {
 
 	private static final Validator VALIDATOR = FACTORY.getValidator();
 
-	private static final List<String> OPERATIONS = List.of("operaciones.npd@infosgroup.com");
-
 	private static final List<Integer> DAYS = List.of(30, 15, 7);
 
 	@AfterAll
@@ -34,35 +32,16 @@ class AssignmentEndPropertiesTest {
 	/** The defaults are valid, and the first reminder is the widest window. */
 	@Test
 	void acceptsTheDefaults() {
-		AssignmentEndProperties properties = new AssignmentEndProperties(List.of(), OPERATIONS, DAYS);
+		AssignmentEndProperties properties = new AssignmentEndProperties(DAYS);
 
 		assertThat(VALIDATOR.validate(properties)).isEmpty();
 		assertThat(properties.firstReminderDays()).isEqualTo(30);
 	}
 
-	/** Blank addresses are dropped and the others stripped; without the lists they are empty, never null. */
-	@Test
-	void cleansTheAddresses() {
-		AssignmentEndProperties properties = new AssignmentEndProperties(
-				Arrays.asList("", " cs@infosgroup.com ", null), null, DAYS);
-
-		assertThat(properties.customerSuccess()).containsExactly("cs@infosgroup.com");
-		assertThat(properties.operations()).isEmpty();
-	}
-
-	/** Operations is required; a mistyped address stops the startup. */
-	@Test
-	void requiresValidAddresses() {
-		assertThat(VALIDATOR.validate(new AssignmentEndProperties(List.of(), List.of(), DAYS)))
-			.extracting(violation -> violation.getPropertyPath().toString())
-			.containsExactly("operations");
-		assertThat(VALIDATOR.validate(new AssignmentEndProperties(List.of("cs"), OPERATIONS, DAYS))).isNotEmpty();
-	}
-
 	/** At least one reminder day is required. */
 	@Test
 	void requiresReminderDays() {
-		AssignmentEndProperties properties = new AssignmentEndProperties(List.of(), OPERATIONS, null);
+		AssignmentEndProperties properties = new AssignmentEndProperties(null);
 
 		assertThat(VALIDATOR.validate(properties)).extracting(violation -> violation.getPropertyPath().toString())
 			.containsExactly("reminderDays");
@@ -72,15 +51,15 @@ class AssignmentEndPropertiesTest {
 	/** The days go from the first reminder to the last, strictly decreasing, and are never negative. */
 	@Test
 	void rejectsReminderDaysOutOfOrder() {
-		assertThatIllegalArgumentException().isThrownBy(() -> new AssignmentEndProperties(List.of(), OPERATIONS,
+		assertThatIllegalArgumentException().isThrownBy(() -> new AssignmentEndProperties(
 				List.of(7, 15, 30)))
 			.withMessageContaining("reminder-days");
 		assertThatIllegalArgumentException()
-			.isThrownBy(() -> new AssignmentEndProperties(List.of(), OPERATIONS, List.of(30, 30)));
+			.isThrownBy(() -> new AssignmentEndProperties(List.of(30, 30)));
 		assertThatIllegalArgumentException()
-			.isThrownBy(() -> new AssignmentEndProperties(List.of(), OPERATIONS, List.of(30, -1)));
+			.isThrownBy(() -> new AssignmentEndProperties(List.of(30, -1)));
 		assertThatIllegalArgumentException()
-			.isThrownBy(() -> new AssignmentEndProperties(List.of(), OPERATIONS, Arrays.asList(30, null)));
+			.isThrownBy(() -> new AssignmentEndProperties(Arrays.asList(30, null)));
 	}
 
 	/** The Arribos link, absent without a frontend URL. */

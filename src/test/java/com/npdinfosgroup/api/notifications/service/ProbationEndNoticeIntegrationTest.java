@@ -51,6 +51,7 @@ class ProbationEndNoticeIntegrationTest {
 	/** Ana, on probation in "PN Portal", led by Lorena, with day 90 on {@link #END}. */
 	@BeforeEach
 	void createPeople() {
+		NoticeTestUsers.createAll(jdbc);
 		long client = jdbc.sql("INSERT INTO client (name) VALUES ('PN BANESCO') RETURNING id").query(Long.class).single();
 		long project = jdbc.sql("INSERT INTO project (client_id, name, active) VALUES (:client, 'PN Portal', true) RETURNING id")
 			.param("client", client)
@@ -64,6 +65,7 @@ class ProbationEndNoticeIntegrationTest {
 	/** Deletes the notices and rows of the test; the history goes with the employees. */
 	@AfterEach
 	void cleanUp() {
+		NoticeTestUsers.deleteAll(jdbc);
 		jdbc.sql("DELETE FROM notice WHERE subject_key = :key").param("key", "employee:" + anaId).update();
 		jdbc.sql("UPDATE employee SET leader_id = NULL WHERE code LIKE 'PN-%'").update();
 		jdbc.sql("DELETE FROM employee WHERE code LIKE 'PN-%'").update();
@@ -91,13 +93,14 @@ class ProbationEndNoticeIntegrationTest {
 			.containsExactly(tuple(END, 1), tuple(END, 2), tuple(END, 3));
 	}
 
-	/** Sent to Operations only, with the form attached, and delivered. */
+	/** Sent to the ACTIVE Operations users only (SCRUM-313), with the form attached, and delivered. */
 	@Test
 	void sendsItToOperationsWithTheForm() {
 		runs.runNow(END.minusDays(15));
 
 		assertThat(noticesOfAna()).singleElement().satisfies(notice -> {
-			assertThat(notice.getRecipients()).isEqualTo("operaciones.npd@infosgroup.com");
+			assertThat(List.of(notice.getRecipients().split(","))).contains(NoticeTestUsers.OPERATIONS)
+				.doesNotContain(NoticeTestUsers.CUSTOMER_SUCCESS);
 			assertThat(notice.getCc()).isNull();
 			assertThat(notice.getAttachments()).isEqualTo("formato-evaluacion-periodo-prueba.pdf");
 			assertThat(notice.getSubject()).isEqualTo("Fin de periodo de prueba: PN Ana (15 días)");
