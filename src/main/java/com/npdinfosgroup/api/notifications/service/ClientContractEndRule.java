@@ -12,14 +12,15 @@ import com.npdinfosgroup.api.notifications.dto.NoticeContent;
 import com.npdinfosgroup.api.notifications.persistence.entity.NoticeType;
 import com.npdinfosgroup.api.planner.dto.response.ContractEndingProject;
 import com.npdinfosgroup.api.planner.service.ProjectQueryService;
+import com.npdinfosgroup.api.shared.security.Role;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.context.MessageSource;
 import org.springframework.stereotype.Service;
 
 /**
- * The client contract end notice to Sales, with Operations in copy (HE-04-HU-01,
- * {@code docs/specs/SCRUM-194/design.md}): two notices per contract end date of each active project, at
+ * The client contract end notice to Customer Success (the Sales of HU-01), with Operations in copy
+ * (HE-04-HU-01, {@code docs/specs/SCRUM-194/design.md}, recipients by role in {@code docs/specs/SCRUM-313}): two notices per contract end date of each active project, at
  * 30 and at 15 calendar days.
  * <p>
  * As the SCRUM-27 rule contract asks, it returns for each project only the latest step already reached;
@@ -47,6 +48,8 @@ public class ClientContractEndRule implements NoticeRule {
 
 	private final ClientContractEndProperties properties;
 
+	private final NoticeRecipients recipients;
+
 	private final NoticeLinkProperties links;
 
 	private final MessageSource messages;
@@ -55,14 +58,16 @@ public class ClientContractEndRule implements NoticeRule {
 	 * Creates the rule.
 	 *
 	 * @param projects gives the projects whose client contract is ending
-	 * @param properties recipients and thresholds
+	 * @param properties thresholds
+	 * @param recipients the platform users of each role
 	 * @param links base URL of the frontend, for the "Ver proyecto" button
 	 * @param messages texts of the e-mail, in {@code messages.properties}
 	 */
 	ClientContractEndRule(ProjectQueryService projects, ClientContractEndProperties properties,
-			NoticeLinkProperties links, MessageSource messages) {
+			NoticeRecipients recipients, NoticeLinkProperties links, MessageSource messages) {
 		this.projects = projects;
 		this.properties = properties;
+		this.recipients = recipients;
 		this.links = links;
 		this.messages = messages;
 	}
@@ -88,11 +93,17 @@ public class ClientContractEndRule implements NoticeRule {
 	 */
 	@Override
 	public List<NoticeCandidate> dueOn(LocalDate today) {
+		List<ContractEndingProject> ending = projects.contractsEndingBetween(today,
+				today.plusDays(properties.firstNoticeDays()));
+		if (ending.isEmpty()) {
+			return List.of();
+		}
+		List<String> customerSuccess = recipients.of(Role.CUSTOMER_SUCCESS);
+		List<String> operations = recipients.of(Role.OPERATIONS_ADMINISTRATOR);
 		List<NoticeCandidate> due = new ArrayList<>();
-		for (ContractEndingProject project : projects.contractsEndingBetween(today,
-				today.plusDays(properties.firstNoticeDays()))) {
+		for (ContractEndingProject project : ending) {
 			try {
-				due.add(candidate(project, today));
+				due.add(candidate(project, today, customerSuccess, operations));
 			}
 			catch (RuntimeException ex) {
 				log.error("Client contract end notice of project {} could not be built", project.id(), ex);
@@ -112,20 +123,26 @@ public class ClientContractEndRule implements NoticeRule {
 		return daysLeft <= properties.secondNoticeDays() ? SECOND_STEP : FIRST_STEP;
 	}
 
-	private NoticeCandidate candidate(ContractEndingProject project, LocalDate today) {
+	private NoticeCandidate candidate(ContractEndingProject project, LocalDate today, List<String> customerSuccess,
+			List<String> operations) {
 		long daysLeft = ChronoUnit.DAYS.between(today, project.contractEndDate());
 		String days = days(daysLeft);
 		String endDate = DATE.format(project.contractEndDate());
 		String subject = text("subject", project.clientName(), project.projectName(), days);
-		List<String> to = properties.sales();
-		List<String> cc = properties.operations();
+		List<String> to = customerSuccess;
+		List<String> cc = operations;
 		if (to.isEmpty()) {
-			// Spec CA-06: Operations still gets it, marked, and the missing setting shows in the log
-			log.warn("No Sales recipient configured: client contract end notice of project {} goes to Operations only",
+			// SCRUM-313 CA-05: Operations still gets it, marked, and the missing users show in the log
+			log.warn("No active Customer Success user: client contract end notice of project {} goes to Operations only",
 					project.id());
-			to = properties.operations();
+			to = operations;
 			cc = List.of();
-			subject = text("subject.no-sales", subject);
+			subject = text("subject.no-recipient", subject);
+		}
+		if (to.isEmpty()) {
+			// SCRUM-313 CA-06: recorded anyway, its delivery fails with the reason
+			log.warn("No active Operations user either: client contract end notice of project {} has no recipient",
+					project.id());
 		}
 		Optional<String> url = links.projectUrl(project.id());
 		NoticeContent content = new NoticeContent(text("title"),

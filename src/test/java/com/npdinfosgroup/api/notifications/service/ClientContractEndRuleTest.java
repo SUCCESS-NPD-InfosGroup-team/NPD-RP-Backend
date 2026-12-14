@@ -3,6 +3,7 @@ package com.npdinfosgroup.api.notifications.service;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.tuple;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import java.time.LocalDate;
@@ -12,6 +13,7 @@ import com.npdinfosgroup.api.notifications.dto.NoticeContent;
 import com.npdinfosgroup.api.notifications.persistence.entity.NoticeType;
 import com.npdinfosgroup.api.planner.dto.response.ContractEndingProject;
 import com.npdinfosgroup.api.planner.service.ProjectQueryService;
+import com.npdinfosgroup.api.shared.security.Role;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
@@ -19,24 +21,26 @@ import org.springframework.context.support.ResourceBundleMessageSource;
 
 /**
  * The client contract end notice of HE-04-HU-01 ({@code docs/specs/SCRUM-194/design.md}), with the projects
- * mocked and the real texts of {@code messages.properties}: the step for the days left, the recipients
- * with and without Sales, and the content of the e-mail.
+ * and the users mocked and the real texts of {@code messages.properties}: the step for the days left, the
+ * recipients by role with and without Customer Success (SCRUM-313), and the content of the e-mail.
  */
 class ClientContractEndRuleTest {
 
 	private static final LocalDate TODAY = LocalDate.of(2026, 12, 1);
 
-	private static final List<String> SALES = List.of("ventas@infosgroup.com");
+	private static final List<String> CUSTOMER_SUCCESS = List.of("cs@infosgroup.com");
 
 	private static final List<String> OPERATIONS = List.of("operaciones.npd@infosgroup.com");
 
 	private final ProjectQueryService projects = mock(ProjectQueryService.class);
 
+	private final NoticeRecipients recipients = mock(NoticeRecipients.class);
+
 	/** The step is the position of the notice: 1 from 30 to 16 days left, 2 from 15 down to the end date. */
 	@ParameterizedTest
 	@CsvSource({ "30, 1", "16, 1", "15, 2", "1, 2", "0, 2" })
 	void givesTheStepForTheDaysLeft(long daysLeft, int step) {
-		assertThat(rule(SALES, "").stepFor(daysLeft)).isEqualTo(step);
+		assertThat(rule(CUSTOMER_SUCCESS, "").stepFor(daysLeft)).isEqualTo(step);
 	}
 
 	/** It asks for the projects ending from today to the first threshold, both included. */
@@ -44,22 +48,25 @@ class ClientContractEndRuleTest {
 	void asksForTheProjectsUpToTheFirstThreshold() {
 		when(projects.contractsEndingBetween(TODAY, TODAY.plusDays(30))).thenReturn(List.of(project(1, 30)));
 
-		assertThat(rule(SALES, "").dueOn(TODAY)).singleElement().satisfies(notice -> {
+		assertThat(rule(CUSTOMER_SUCCESS, "").dueOn(TODAY)).singleElement().satisfies(notice -> {
 			assertThat(notice.subjectKey()).isEqualTo("project:1");
 			assertThat(notice.dueDate()).isEqualTo(TODAY.plusDays(30));
 			assertThat(notice.step()).isEqualTo(1);
 		});
-		assertThat(rule(SALES, "").type()).isEqualTo(NoticeType.CLIENT_CONTRACT_END);
+		assertThat(rule(CUSTOMER_SUCCESS, "").type()).isEqualTo(NoticeType.CLIENT_CONTRACT_END);
 	}
 
-	/** Spec CA-01: to Sales, Operations in copy, naming the client, the project and the team size. */
+	/**
+	 * Spec CA-01 and SCRUM-313 CA-01: to the Customer Success users, the Operations users in copy, naming
+	 * the client, the project and the team size.
+	 */
 	@Test
-	void sendsToSalesWithOperationsInCopy() {
+	void sendsToCustomerSuccessWithOperationsInCopy() {
 		when(projects.contractsEndingBetween(TODAY, TODAY.plusDays(30))).thenReturn(List.of(project(1, 30)));
 
-		NoticeCandidate notice = rule(SALES, "https://npd.example.com/").dueOn(TODAY).getFirst();
+		NoticeCandidate notice = rule(CUSTOMER_SUCCESS, "https://npd.example.com/").dueOn(TODAY).getFirst();
 
-		assertThat(notice.to()).isEqualTo(SALES);
+		assertThat(notice.to()).isEqualTo(CUSTOMER_SUCCESS);
 		assertThat(notice.cc()).isEqualTo(OPERATIONS);
 		assertThat(notice.subject()).isEqualTo("Fin de contrato próximo: BANESCO · Portal (30 días)");
 		assertThat(notice.attachments()).isEmpty();
@@ -80,15 +87,15 @@ class ClientContractEndRuleTest {
 		when(projects.contractsEndingBetween(TODAY, TODAY.plusDays(30)))
 			.thenReturn(List.of(project(1, 15), project(2, 1), project(3, 0)));
 
-		assertThat(rule(SALES, "").dueOn(TODAY)).extracting(NoticeCandidate::step, NoticeCandidate::subject)
+		assertThat(rule(CUSTOMER_SUCCESS, "").dueOn(TODAY)).extracting(NoticeCandidate::step, NoticeCandidate::subject)
 			.containsExactly(tuple(2, "Fin de contrato próximo: BANESCO · Portal (15 días)"),
 					tuple(2, "Fin de contrato próximo: BANESCO · Portal (1 día)"),
 					tuple(2, "Fin de contrato próximo: BANESCO · Portal (hoy)"));
 	}
 
-	/** Spec CA-06: without Sales the notice goes to Operations only, marked in the subject. */
+	/** SCRUM-313 CA-05: without Customer Success users the notice goes to Operations only, marked. */
 	@Test
-	void goesToOperationsWhenThereIsNoSalesRecipient() {
+	void goesToOperationsWhenThereIsNoCustomerSuccessUser() {
 		when(projects.contractsEndingBetween(TODAY, TODAY.plusDays(30))).thenReturn(List.of(project(1, 20)));
 
 		NoticeCandidate notice = rule(List.of(), "").dueOn(TODAY).getFirst();
@@ -96,7 +103,18 @@ class ClientContractEndRuleTest {
 		assertThat(notice.to()).isEqualTo(OPERATIONS);
 		assertThat(notice.cc()).isEmpty();
 		assertThat(notice.subject())
-			.isEqualTo("[Sin destinatario de Sales] Fin de contrato próximo: BANESCO · Portal (20 días)");
+			.isEqualTo("[Sin destinatario de Customer Success] Fin de contrato próximo: BANESCO · Portal (20 días)");
+	}
+
+	/** SCRUM-313 CA-06: with no user at all the notice is still built, with no recipient, so it is logged. */
+	@Test
+	void hasNoRecipientWithoutUsers() {
+		when(projects.contractsEndingBetween(TODAY, TODAY.plusDays(30))).thenReturn(List.of(project(1, 20)));
+
+		NoticeCandidate notice = rule(List.of(), List.of(), "").dueOn(TODAY).getFirst();
+
+		assertThat(notice.to()).isEmpty();
+		assertThat(notice.cc()).isEmpty();
 	}
 
 	/** Without a frontend URL there is no button. */
@@ -104,7 +122,7 @@ class ClientContractEndRuleTest {
 	void hasNoButtonWithoutFrontendUrl() {
 		when(projects.contractsEndingBetween(TODAY, TODAY.plusDays(30))).thenReturn(List.of(project(1, 20)));
 
-		NoticeContent content = rule(SALES, "").dueOn(TODAY).getFirst().content();
+		NoticeContent content = rule(CUSTOMER_SUCCESS, "").dueOn(TODAY).getFirst().content();
 
 		assertThat(content.actionText()).isNull();
 		assertThat(content.actionUrl()).isNull();
@@ -119,7 +137,7 @@ class ClientContractEndRuleTest {
 		when(projects.contractsEndingBetween(TODAY, TODAY.plusDays(30)))
 			.thenReturn(List.of(project(1, 20), new ContractEndingProject(9, "BANESCO", "Roto", null, 0), project(2, 25)));
 
-		assertThat(rule(SALES, "").dueOn(TODAY)).extracting(NoticeCandidate::subjectKey)
+		assertThat(rule(CUSTOMER_SUCCESS, "").dueOn(TODAY)).extracting(NoticeCandidate::subjectKey)
 			.containsExactly("project:1", "project:2");
 	}
 
@@ -128,15 +146,22 @@ class ClientContractEndRuleTest {
 	void givesNothingWithoutProjects() {
 		when(projects.contractsEndingBetween(TODAY, TODAY.plusDays(30))).thenReturn(List.of());
 
-		assertThat(rule(SALES, "").dueOn(TODAY)).isEmpty();
+		assertThat(rule(CUSTOMER_SUCCESS, "").dueOn(TODAY)).isEmpty();
+		verifyNoInteractions(recipients);
 	}
 
-	private ClientContractEndRule rule(List<String> sales, String frontendUrl) {
+	private ClientContractEndRule rule(List<String> customerSuccess, String frontendUrl) {
+		return rule(customerSuccess, OPERATIONS, frontendUrl);
+	}
+
+	private ClientContractEndRule rule(List<String> customerSuccess, List<String> operations, String frontendUrl) {
+		when(recipients.of(Role.CUSTOMER_SUCCESS)).thenReturn(customerSuccess);
+		when(recipients.of(Role.OPERATIONS_ADMINISTRATOR)).thenReturn(operations);
 		ResourceBundleMessageSource messages = new ResourceBundleMessageSource();
 		messages.setBasename("messages");
 		messages.setDefaultEncoding("UTF-8");
 		messages.setFallbackToSystemLocale(false);
-		return new ClientContractEndRule(projects, new ClientContractEndProperties(sales, OPERATIONS, 30, 15),
+		return new ClientContractEndRule(projects, new ClientContractEndProperties(30, 15), recipients,
 				new NoticeLinkProperties(frontendUrl), messages);
 	}
 
