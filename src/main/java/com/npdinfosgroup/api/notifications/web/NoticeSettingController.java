@@ -1,0 +1,88 @@
+package com.npdinfosgroup.api.notifications.web;
+
+import com.npdinfosgroup.api.notifications.dto.response.NoticeSettingResponse;
+import com.npdinfosgroup.api.notifications.dto.response.NoticeSettingsResponse;
+import com.npdinfosgroup.api.notifications.service.NoticeSettingsQueryService;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.Schema;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import org.springframework.http.ProblemDetail;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+/**
+ * The settings of the e-mail notices for the «Avisos» page ({@code docs/specs/SCRUM-59/design.md} Decision 4).
+ * Only the Operations administrator can use it (spec CA-08).
+ */
+@RestController
+@RequestMapping("/api/{version}/notifications/settings")
+@Tag(name = "Avisos por correo", description = "Fechas de envío y lista de exclusión de cada aviso")
+class NoticeSettingController {
+
+	private static final String PROBLEM_JSON = "application/problem+json";
+
+	private final NoticeSettingsQueryService queries;
+
+	/**
+	 * Creates the controller.
+	 *
+	 * @param queries reads the settings
+	 */
+	NoticeSettingController(NoticeSettingsQueryService queries) {
+		this.queries = queries;
+	}
+
+	/**
+	 * The three notices, for the list of the page.
+	 *
+	 * @return 200 with the notices
+	 */
+	@GetMapping(version = "v1")
+	@Operation(summary = "Avisos configurables", description = """
+			Los tres avisos de HE-04, en el orden de la página: `client-contract-end` (fin de contrato de \
+			cliente), `probation-end` (fin de probatoria) y `assignment-end` (fin de asignación). Cada uno trae \
+			sus días de envío (`sendDays`, del primer aviso al último) y cuántas personas excluye.""")
+	@ApiResponse(responseCode = "200", description = "Los avisos")
+	@ApiResponse(responseCode = "401", description = "Sin token o token inválido (`UNAUTHORIZED`)",
+			content = @Content(mediaType = PROBLEM_JSON, schema = @Schema(implementation = ProblemDetail.class)))
+	@ApiResponse(responseCode = "403", description = "El rol no es Operations administrator (`FORBIDDEN`)",
+			content = @Content(mediaType = PROBLEM_JSON, schema = @Schema(implementation = ProblemDetail.class)))
+	ResponseEntity<NoticeSettingsResponse> list() {
+		return ResponseEntity.ok(queries.list());
+	}
+
+	/**
+	 * One notice with its fixed sender and recipients and its exclusion list.
+	 *
+	 * @param type the notice, for example {@code client-contract-end}
+	 * @return 200 with the notice
+	 */
+	@GetMapping(path = "/{type}", version = "v1")
+	@Operation(summary = "Configuración de un aviso", description = """
+			Lo que muestra la página de un aviso: los días de envío, el remitente y los roles de \
+			destinatarios (fijos, con cuántos usuarios ACTIVE tiene cada uno), los usuarios entre los que se \
+			busca a quién excluir (`recipients`), la lista de exclusión y el último cambio.
+
+			- `resendEveryDays`: solo en `probation-end`, cada cuántos días se reenvía mientras no haya \
+			evaluación (fijo).
+			- `cc`: null si el aviso no lleva copia.
+			- `lastChange`: null si el aviso nunca se cambió.""")
+	@ApiResponse(responseCode = "200", description = "El aviso")
+	@ApiResponse(responseCode = "401", description = "Sin token o token inválido (`UNAUTHORIZED`)",
+			content = @Content(mediaType = PROBLEM_JSON, schema = @Schema(implementation = ProblemDetail.class)))
+	@ApiResponse(responseCode = "403", description = "El rol no es Operations administrator (`FORBIDDEN`)",
+			content = @Content(mediaType = PROBLEM_JSON, schema = @Schema(implementation = ProblemDetail.class)))
+	@ApiResponse(responseCode = "404", description = "`type` no es uno de los tres avisos (`NOT_FOUND`)",
+			content = @Content(mediaType = PROBLEM_JSON, schema = @Schema(implementation = ProblemDetail.class)))
+	ResponseEntity<NoticeSettingResponse> detail(@Parameter(description = "Aviso: `client-contract-end`, "
+			+ "`probation-end` o `assignment-end`", example = "client-contract-end") @PathVariable String type) {
+		return ResponseEntity.ok(queries.detail(type));
+	}
+
+}

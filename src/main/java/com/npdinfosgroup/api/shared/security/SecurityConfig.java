@@ -64,6 +64,9 @@ class SecurityConfig {
 					.hasRole(operationsAdministrator)
 				// Manual run of the e-mail notices; the route only exists in dev mode (SCRUM-27)
 				.requestMatchers(HttpMethod.POST, "/api/*/notifications/runs").hasRole(operationsAdministrator)
+				// Settings of the e-mail notices, whatever the method: only Operations administrators (SCRUM-59)
+				.requestMatchers("/api/*/notifications/settings", "/api/*/notifications/settings/**")
+					.hasRole(operationsAdministrator)
 				.requestMatchers(HttpMethod.GET, "/api/*/history/resources/*/audit-log").hasRole(operationsAdministrator)
 				// Logging history entries: only Operations administrators (SCRUM-196, SCRUM-251, SCRUM-249); Sales / Customer Success only read
 				.requestMatchers(HttpMethod.POST, "/api/*/history/resources/*/recognitions",
