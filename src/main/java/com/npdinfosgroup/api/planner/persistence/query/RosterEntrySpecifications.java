@@ -55,6 +55,16 @@ public final class RosterEntrySpecifications {
 	}
 
 	/**
+	 * Rows without a value in a column, for example people without a role in the client.
+	 *
+	 * @param attribute attribute of {@link RosterEntry}, for example {@code clientRoleId}
+	 * @return the filter
+	 */
+	public static Specification<RosterEntry> isNull(String attribute) {
+		return (root, query, cb) -> cb.isNull(root.get(attribute));
+	}
+
+	/**
 	 * People who can be added to a project: everyone not on Baja and not already in it, with or without
 	 * another project.
 	 *

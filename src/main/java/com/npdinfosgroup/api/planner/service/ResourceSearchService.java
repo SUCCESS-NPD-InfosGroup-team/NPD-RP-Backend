@@ -71,6 +71,8 @@ public class ResourceSearchService {
 	/** Scope of the field messages of the search ({@code validation.resourceSearch.<field>.<CODE>}). */
 	private static final String MESSAGE_SCOPE = "resourceSearch";
 
+	private static final String CLIENT_ROLE_ID = "clientRoleId";
+
 	private static final Sort ROSTER_ORDER = Sort.by(Order.asc("rosterGroup"), Order.asc("contractEndDate").nullsLast(),
 			Order.asc("clientName"), Order.asc("projectName"), Order.asc("projectId"),
 			Order.asc("projectEndDate").nullsLast(), Order.asc("fullName"), Order.asc("id"));
@@ -200,7 +202,13 @@ public class ResourceSearchService {
 		addEqual(filters, "clientId", criteria.clientId());
 		addEqual(filters, "projectId", criteria.projectId());
 		addEqual(filters, "leaderId", criteria.leaderId());
-		addEqual(filters, "clientRoleId", criteria.clientRoleId());
+		List<Long> clientRoleIds = nonNull(criteria.clientRoleIds());
+		if (!clientRoleIds.isEmpty()) {
+			filters.add(RosterEntrySpecifications.in(CLIENT_ROLE_ID, clientRoleIds));
+		}
+		if (Boolean.TRUE.equals(criteria.withoutClientRole())) {
+			filters.add(RosterEntrySpecifications.isNull(CLIENT_ROLE_ID));
+		}
 		addEqual(filters, "level", criteria.level());
 		if (hasValues(criteria.statuses())) {
 			filters.add(RosterEntrySpecifications.in("statusCode", upperCase(criteria.statuses())));
@@ -211,7 +219,10 @@ public class ResourceSearchService {
 		return Specification.allOf(filters);
 	}
 
-	/** Unknown statuses or situations are an error, not an empty list, so a typo is not silent. */
+	/**
+	 * Unknown statuses or situations are an error, not an empty list, so a typo is not silent. A role and
+	 * «No especificado» (without a role) at once contradict each other (SCRUM-262).
+	 */
 	private void checkValues(ResourceSearchCriteria criteria) {
 		List<FieldProblem> problems = new ArrayList<>();
 		if (hasValues(criteria.statuses())
@@ -220,6 +231,9 @@ public class ResourceSearchService {
 		}
 		if (hasValues(criteria.situations()) && !SITUATIONS.containsAll(upperCase(criteria.situations()))) {
 			problems.add(FieldProblem.of("situation", FieldErrorCode.UNKNOWN_VALUE));
+		}
+		if (Boolean.TRUE.equals(criteria.withoutClientRole()) && !nonNull(criteria.clientRoleIds()).isEmpty()) {
+			problems.add(FieldProblem.of("withoutClientRole", FieldErrorCode.CONFLICTING_VALUES));
 		}
 		if (!problems.isEmpty()) {
 			throw new ValidationException(MESSAGE_SCOPE, problems);
@@ -298,6 +312,11 @@ public class ResourceSearchService {
 		if (value != null) {
 			filters.add(RosterEntrySpecifications.equalTo(attribute, value));
 		}
+	}
+
+	/** The ids actually sent: {@code clientRoleId=} without a value comes as {@code null}. */
+	private static List<Long> nonNull(List<Long> ids) {
+		return ids == null ? List.of() : ids.stream().filter(Objects::nonNull).toList();
 	}
 
 	private static boolean hasValues(List<String> values) {

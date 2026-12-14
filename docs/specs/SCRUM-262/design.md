@@ -47,7 +47,8 @@ The search lacks only the last two. Changes in `ResourceSearchCriteria` and `Res
   One value works as today.
 - `withoutClientRole` (`Boolean`): `true` adds `clientRoleId IS NULL` (new `RosterEntrySpecifications.isNull`).
 - Both at once is a contradiction: 400 `VALIDATION_FAILED` on `withoutClientRole`
-  (`validation.resourceSearch.withoutClientRole.CONFLICT`, new message).
+  (`validation.resourceSearch.withoutClientRole.CONFLICTING_VALUES`, new message; `CONFLICTING_VALUES` is
+  the existing field code for two values that contradict each other).
 
 ## Decision 2 — The summary filters narrow the people, each figure keeps its rule
 
@@ -89,7 +90,7 @@ WHERE r.statusCode <> :terminatedStatus
 - `status` must be a code of the catalog (`CatalogService.findStatusId`), else 400 `VALIDATION_FAILED`
   on `status` (`validation.dashboard.status.UNKNOWN_VALUE`, new message).
 - `clientRoleId` with `withoutClientRole=true`: 400 on `withoutClientRole`
-  (`validation.dashboard.withoutClientRole.CONFLICT`, new message).
+  (`validation.dashboard.withoutClientRole.CONFLICTING_VALUES`, new message).
 - An id that does not exist is not an error: nobody matches, so every number is 0 (CA-07).
 
 ## Contract

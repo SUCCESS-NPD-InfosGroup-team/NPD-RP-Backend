@@ -246,6 +246,32 @@ class ResourceSearchControllerTest {
 	}
 
 	/**
+	 * SCRUM-262: the drill-down of the Tablero role chart. «Otros roles» repeats {@code clientRoleId} and
+	 * gets anyone with one of those roles; «No especificado» gets only the people without a role.
+	 */
+	@Test
+	void filtersBySeveralRolesOrWithoutRole() {
+		expectNames("?clientRoleId=" + functionalRoleId + "&clientRoleId=" + automationRoleId, "Fernanda Ríos",
+				"Luis Barría", "Ana Torres", "Lorena Batista", "Daniela Guerra", "Héctor Zúñiga");
+		expectNames("?clientRoleId=" + automationRoleId + "&clientRoleId=", "Luis Barría", "Daniela Guerra");
+		expectNames("?withoutClientRole=true", "Pedro Salida", "Rocío Batista");
+		expectNames("?withoutClientRole=true&status=ACTIVO&status=LICENCIA", "Rocío Batista");
+		expectNames("?withoutClientRole=false&clientRoleId=" + automationRoleId, "Luis Barría", "Daniela Guerra");
+	}
+
+	/** SCRUM-262: a role and «No especificado» at once contradict each other. */
+	@Test
+	void rejectsARoleWithoutRole() {
+		search("?withoutClientRole=true&clientRoleId=" + functionalRoleId, "guest").expectStatus()
+			.isBadRequest()
+			.expectBody()
+			.jsonPath("$.code").isEqualTo("VALIDATION_FAILED")
+			.jsonPath("$.errors[0].field").isEqualTo("withoutClientRole")
+			.jsonPath("$.errors[0].code").isEqualTo("CONFLICTING_VALUES")
+			.jsonPath("$.errors[0].message").isEqualTo("Elige un rol o «No especificado», no ambos.");
+	}
+
+	/**
 	 * The text is searched in name, employee number, project and client, ignoring case, accents and
 	 * extra spaces; wildcards are taken literally.
 	 */
