@@ -53,7 +53,7 @@ assignment ends**, so that **I can plan service continuity before the assignment
 | CA-11 | Pending confirmation | An end date already passed gets no reminder; those people are in «Vencidas · por confirmar» of Arribos, already built (SCRUM-92). |
 | CA-12 | Daily job does not duplicate | Already guaranteed by SCRUM-27: the same client and date is never sent twice. |
 | CA-13 | Baja or moved before the reminder | A person on Baja gets nothing. A person moved to another project gets nothing for the old assignment; the reminder follows the new end date. |
-| CA-14 | No Customer Success recipient | If no Customer Success recipient is configured, the reminder goes to Operations, marked «sin destinatario de Customer Success» in the subject, and a warning is written to the log. |
+| CA-14 | No Customer Success recipient | **Replaced by [SCRUM-313](../SCRUM-313/spec.md) CA-05** (no ACTIVE Customer Success user instead of no address configured). Original text: if no Customer Success recipient is configured, the reminder goes to Operations, marked «sin destinatario de Customer Success» in the subject, and a warning is written to the log. |
 | CA-15 | Threshold changed with reminders pending | A reminder already sent for a date is never sent again; the new thresholds apply to the reminders still to come. |
 | CA-16 | Missed run catches up | A run missed on a threshold day and done later, before the end date, sends the reminder reached once, with the real days remaining; an earlier reminder is not sent afterwards. |
 
@@ -76,7 +76,7 @@ assignment ends**, so that **I can plan service continuity before the assignment
 
 | # | Question | Assumption until answered |
 |---|----------|---------------------------|
-| Q-1 | CA-06: every user with the Sales / Customer Success role, or only the one in charge of the client? | Fixed addresses in settings (`NOTICE_CUSTOMER_SUCCESS_TO`), as SCRUM-194 does for Sales: users may have no e-mail in the platform and the daily run does not call Keycloak. |
+| Q-1 | CA-06: every user with the Sales / Customer Success role, or only the one in charge of the client? | **Answered (2026-12-14, [SCRUM-313](../SCRUM-313/spec.md)):** to every ACTIVE `customer-success` user, read from `app_user` (no Keycloak call). The fixed addresses in settings (`NOTICE_CUSTOMER_SUCCESS_TO`) were the assumption until then. |
 | Q-2 | CA-10: one e-mail per client and date (as in the mockup) or one per person? | One per client and date. |
 | Q-3 | A person who joins a client's end date after one of its reminders was sent (e.g. added to the project later) is only in the reminders still to come for that client and date, not in the ones already sent. Acceptable? | Yes: the reminders are for the client's date, and the person is in Arribos. |
 | Q-4 | Do people on **Licencia** get reminded? | Yes: only Baja stops it; the assignment still ends. |
