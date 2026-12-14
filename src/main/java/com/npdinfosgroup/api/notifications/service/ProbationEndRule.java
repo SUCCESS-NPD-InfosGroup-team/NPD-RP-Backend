@@ -47,6 +47,8 @@ public class ProbationEndRule implements NoticeRule {
 
 	private final ProbationEndProperties properties;
 
+	private final NoticeSettingsService settings;
+
 	private final NoticeRecipients recipients;
 
 	private final NoticeLinkProperties links;
@@ -58,16 +60,18 @@ public class ProbationEndRule implements NoticeRule {
 	 *
 	 * @param resources gives the people whose probation is ending
 	 * @param timeline tells who already has the probation evaluation logged
-	 * @param properties thresholds and form
+	 * @param properties resend interval and form
+	 * @param settings the days of the first notice, changed from the «Avisos» page (SCRUM-59)
 	 * @param recipients the platform users of each role
 	 * @param links base URL of the frontend, for the «Registrar evaluación» button
 	 * @param messages texts of the e-mail, in {@code messages.properties}
 	 */
 	ProbationEndRule(ResourceSearchService resources, TimelineQueryService timeline, ProbationEndProperties properties,
-			NoticeRecipients recipients, NoticeLinkProperties links, MessageSource messages) {
+			NoticeSettingsService settings, NoticeRecipients recipients, NoticeLinkProperties links, MessageSource messages) {
 		this.resources = resources;
 		this.timeline = timeline;
 		this.properties = properties;
+		this.settings = settings;
 		this.recipients = recipients;
 		this.links = links;
 		this.messages = messages;
@@ -95,7 +99,7 @@ public class ProbationEndRule implements NoticeRule {
 	@Override
 	public List<NoticeCandidate> dueOn(LocalDate today) {
 		List<ProbationEndingResource> people = resources.probationEndingBetween(today,
-				today.plusDays(properties.firstNoticeDays()));
+				today.plusDays(firstNoticeDays()));
 		if (people.isEmpty()) {
 			return List.of();
 		}
@@ -128,7 +132,8 @@ public class ProbationEndRule implements NoticeRule {
 	 * @return the step, from 1
 	 */
 	int stepFor(long daysLeft) {
-		long elapsed = properties.firstNoticeDays() - Math.max(0, Math.min(daysLeft, properties.firstNoticeDays()));
+		int firstNoticeDays = firstNoticeDays();
+		long elapsed = firstNoticeDays - Math.max(0, Math.min(daysLeft, firstNoticeDays));
 		return 1 + (int) (elapsed / properties.resendEveryDays());
 	}
 
@@ -167,6 +172,10 @@ public class ProbationEndRule implements NoticeRule {
 	}
 
 	/** A missing value of the table, shown as «—». */
+	private int firstNoticeDays() {
+		return settings.sendDays(type()).getFirst();
+	}
+
 	private String orNone(String value) {
 		return value == null || value.isBlank() ? text("none") : value;
 	}

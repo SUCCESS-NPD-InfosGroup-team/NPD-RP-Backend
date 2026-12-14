@@ -9,8 +9,7 @@ import org.springframework.context.annotation.Configuration;
  */
 @Configuration(proxyBeanMethods = false)
 @EnableConfigurationProperties({ NoticeScheduleProperties.class, NoticeDeliveryProperties.class,
-		NoticeLinkProperties.class, ClientContractEndProperties.class, ProbationEndProperties.class,
-		AssignmentEndProperties.class })
+		NoticeLinkProperties.class, ProbationEndProperties.class })
 class NoticeScheduleConfig {
 
 }

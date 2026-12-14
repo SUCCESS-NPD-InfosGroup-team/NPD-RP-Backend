@@ -36,6 +36,8 @@ class ClientContractEndRuleTest {
 
 	private final NoticeRecipients recipients = mock(NoticeRecipients.class);
 
+	private final NoticeSettingsService settings = mock(NoticeSettingsService.class);
+
 	/** The step is the position of the notice: 1 from 30 to 16 days left, 2 from 15 down to the end date. */
 	@ParameterizedTest
 	@CsvSource({ "30, 1", "16, 1", "15, 2", "1, 2", "0, 2" })
@@ -161,7 +163,8 @@ class ClientContractEndRuleTest {
 		messages.setBasename("messages");
 		messages.setDefaultEncoding("UTF-8");
 		messages.setFallbackToSystemLocale(false);
-		return new ClientContractEndRule(projects, new ClientContractEndProperties(30, 15), recipients,
+		when(settings.sendDays(NoticeType.CLIENT_CONTRACT_END)).thenReturn(List.of(30, 15));
+		return new ClientContractEndRule(projects, settings, recipients,
 				new NoticeLinkProperties(frontendUrl), messages);
 	}
 

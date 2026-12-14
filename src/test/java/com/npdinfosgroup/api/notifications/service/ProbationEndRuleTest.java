@@ -43,6 +43,8 @@ class ProbationEndRuleTest {
 
 	private final NoticeRecipients recipients = mock(NoticeRecipients.class);
 
+	private final NoticeSettingsService settings = mock(NoticeSettingsService.class);
+
 	/** One step more every 7 days: 1 from 15 to 9 days left, 2 from 8 to 2, 3 from 1 to day 90 itself. */
 	@ParameterizedTest
 	@CsvSource({ "15, 1", "9, 1", "8, 2", "2, 2", "1, 3", "0, 3" })
@@ -162,7 +164,8 @@ class ProbationEndRuleTest {
 		messages.setBasename("messages");
 		messages.setDefaultEncoding("UTF-8");
 		messages.setFallbackToSystemLocale(false);
-		return new ProbationEndRule(resources, timeline, new ProbationEndProperties(15, 7, FORM), recipients,
+		when(settings.sendDays(NoticeType.PROBATION_END)).thenReturn(List.of(15));
+		return new ProbationEndRule(resources, timeline, new ProbationEndProperties(7, FORM), settings, recipients,
 				new NoticeLinkProperties(frontendUrl), messages);
 	}
 

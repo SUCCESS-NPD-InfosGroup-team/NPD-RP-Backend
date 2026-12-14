@@ -46,7 +46,7 @@ public class ClientContractEndRule implements NoticeRule {
 
 	private final ProjectQueryService projects;
 
-	private final ClientContractEndProperties properties;
+	private final NoticeSettingsService settings;
 
 	private final NoticeRecipients recipients;
 
@@ -58,15 +58,15 @@ public class ClientContractEndRule implements NoticeRule {
 	 * Creates the rule.
 	 *
 	 * @param projects gives the projects whose client contract is ending
-	 * @param properties thresholds
+	 * @param settings the send days, changed from the «Avisos» page (SCRUM-59)
 	 * @param recipients the platform users of each role
 	 * @param links base URL of the frontend, for the "Ver proyecto" button
 	 * @param messages texts of the e-mail, in {@code messages.properties}
 	 */
-	ClientContractEndRule(ProjectQueryService projects, ClientContractEndProperties properties,
+	ClientContractEndRule(ProjectQueryService projects, NoticeSettingsService settings,
 			NoticeRecipients recipients, NoticeLinkProperties links, MessageSource messages) {
 		this.projects = projects;
-		this.properties = properties;
+		this.settings = settings;
 		this.recipients = recipients;
 		this.links = links;
 		this.messages = messages;
@@ -94,7 +94,7 @@ public class ClientContractEndRule implements NoticeRule {
 	@Override
 	public List<NoticeCandidate> dueOn(LocalDate today) {
 		List<ContractEndingProject> ending = projects.contractsEndingBetween(today,
-				today.plusDays(properties.firstNoticeDays()));
+				today.plusDays(settings.sendDays(type()).getFirst()));
 		if (ending.isEmpty()) {
 			return List.of();
 		}
@@ -120,7 +120,7 @@ public class ClientContractEndRule implements NoticeRule {
 	 * @return {@link #SECOND_STEP} or {@link #FIRST_STEP}
 	 */
 	int stepFor(long daysLeft) {
-		return daysLeft <= properties.secondNoticeDays() ? SECOND_STEP : FIRST_STEP;
+		return daysLeft <= settings.sendDays(type()).get(1) ? SECOND_STEP : FIRST_STEP;
 	}
 
 	private NoticeCandidate candidate(ContractEndingProject project, LocalDate today, List<String> customerSuccess,

@@ -43,7 +43,7 @@ public class AssignmentEndRule implements NoticeRule {
 
 	private final ResourceSearchService resources;
 
-	private final AssignmentEndProperties properties;
+	private final NoticeSettingsService settings;
 
 	private final NoticeRecipients recipients;
 
@@ -55,15 +55,15 @@ public class AssignmentEndRule implements NoticeRule {
 	 * Creates the rule.
 	 *
 	 * @param resources gives the assignments that are ending
-	 * @param properties reminder days
+	 * @param settings the reminder days, changed from the «Avisos» page (SCRUM-59)
 	 * @param recipients the platform users of each role
 	 * @param links base URL of the frontend, for the «Ver arribos próximos» button
 	 * @param messages texts of the e-mail, in {@code messages.properties}
 	 */
-	AssignmentEndRule(ResourceSearchService resources, AssignmentEndProperties properties, NoticeRecipients recipients,
+	AssignmentEndRule(ResourceSearchService resources, NoticeSettingsService settings, NoticeRecipients recipients,
 			NoticeLinkProperties links, MessageSource messages) {
 		this.resources = resources;
-		this.properties = properties;
+		this.settings = settings;
 		this.recipients = recipients;
 		this.links = links;
 		this.messages = messages;
@@ -91,7 +91,7 @@ public class AssignmentEndRule implements NoticeRule {
 	public List<NoticeCandidate> dueOn(LocalDate today) {
 		Map<GroupKey, List<AssignmentEndingResource>> groups = new LinkedHashMap<>();
 		for (AssignmentEndingResource assignment : resources.assignmentsEndingBetween(today,
-				today.plusDays(properties.firstReminderDays()))) {
+				today.plusDays(settings.sendDays(type()).getFirst()))) {
 			groups.computeIfAbsent(new GroupKey(assignment.clientId(), assignment.endDate()), key -> new ArrayList<>())
 				.add(assignment);
 		}
@@ -121,7 +121,7 @@ public class AssignmentEndRule implements NoticeRule {
 	 * @return the step, from 1
 	 */
 	int stepFor(long daysLeft) {
-		return (int) Math.max(1, properties.reminderDays().stream().filter(day -> daysLeft <= day).count());
+		return (int) Math.max(1, settings.sendDays(type()).stream().filter(day -> daysLeft <= day).count());
 	}
 
 	private NoticeCandidate candidate(GroupKey key, List<AssignmentEndingResource> people, LocalDate today,
