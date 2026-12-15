@@ -28,6 +28,9 @@ class NoticeSettingsServiceTest {
 	@Autowired
 	private NoticeSettingRepository settings;
 
+	@Autowired
+	private AssignmentEndRule assignmentEnd;
+
 	/** Every notice type has its row, with the days the application settings had until now. */
 	@Test
 	void seedsTheDaysOfBefore() {
@@ -36,7 +39,7 @@ class NoticeSettingsServiceTest {
 		assertThat(service.sendDays(NoticeType.ASSIGNMENT_END)).containsExactly(30, 15, 7);
 	}
 
-	/** A change of the days is read by the next call (spec CA-01). */
+	/** A change of the days is used by the rule on its next call (spec CA-01). */
 	@Test
 	void usesAChangeWithoutARestart() {
 		NoticeSetting setting = settings.findByType(NoticeType.ASSIGNMENT_END).orElseThrow();
@@ -45,6 +48,10 @@ class NoticeSettingsServiceTest {
 			settings.saveAndFlush(setting);
 
 			assertThat(service.sendDays(NoticeType.ASSIGNMENT_END)).containsExactly(20, 10, 5);
+			assertThat(assignmentEnd.stepFor(25)).isEqualTo(1);
+			assertThat(assignmentEnd.stepFor(20)).isEqualTo(1);
+			assertThat(assignmentEnd.stepFor(10)).isEqualTo(2);
+			assertThat(assignmentEnd.stepFor(5)).isEqualTo(3);
 		}
 		finally {
 			setting.setSendDays(List.of(30, 15, 7));

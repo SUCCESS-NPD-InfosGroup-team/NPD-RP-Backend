@@ -5,9 +5,10 @@ tests. Backend PRs 1 to 4 are stacked: each one starts from the previous branch,
 
 | # | Repo · branch | Content | Est. lines | Depends on | Status |
 |---|---------------|---------|-----------:|------------|--------|
-| 0 | backend · `docs/SCRUM-59-notice-settings-spec` | `docs/specs/SCRUM-59/` (spec, design, plan). | ~300 | — | In review |
-| 1 | backend · `feature/SCRUM-59-notice-send-days` | `V24__create_notice_setting.sql` with the seed; `NoticeSetting` entity and repository; `NoticeSettingsService.sendDays`; the three rules read the days from it; client contract and assignment end properties removed, probation keeps the interval and the form; tests. | ~350 | 0 | Pending |
-| 2 | backend · `feature/SCRUM-59-notice-exclusions` | `V25__create_notice_exclusion.sql`; `NoticeExclusion` entity and repository; `UserQueryService.activeUsersWithRole`; `NoticeRecipients.of(role, type)` without the excluded users; rules use it; tests. | ~300 | 1 | Pending |
+| 0 | backend · `docs/SCRUM-59-notice-settings-spec` | `docs/specs/SCRUM-59/` (spec, design, plan). | 253 | — | In review: [#224](https://github.com/SUCCESS-NPD-InfosGroup-team/NPD-RP-Backend/pull/224) |
+| 1a | backend · `feature/SCRUM-59-notice-settings-table` | `V24__create_notice_setting.sql` with the seed; `NoticeSetting` entity and repository; `NoticeSettingsService.sendDays`; tests. | 179 | 0 | In review: [#225](https://github.com/SUCCESS-NPD-InfosGroup-team/NPD-RP-Backend/pull/225) |
+| 1b | backend · `feature/SCRUM-59-notice-send-days` | The three rules read the days from `NoticeSettingsService`; client contract and assignment end properties removed, probation keeps the interval and the form; tests. | ~330 | 1a | In review |
+| 2 | backend · `feature/SCRUM-59-notice-exclusions` | `V25__create_notice_exclusion.sql`; `NoticeExclusion` entity and repository; `UserQueryService.activeUsersWithRole`; `NoticeRecipients.of(role, type)` without the excluded users; rules use it; tests. | ~300 | 1b | Pending |
 | 3 | backend · `feature/SCRUM-59-notice-settings-api` | `GET` list and detail, `PUT` with validation and audit, security rule, OpenAPI, messages; tests. If over 400 lines: 3a reading, 3b saving. | ~400 | 2 | Pending |
 | 4 | backend · `feature/SCRUM-59-notice-preview` | `NoticeRule.preview` in the three rules; `GET …/preview`; tests. | ~300 | 3 | Pending |
 | 5 | frontend · `feature/SCRUM-59-notice-settings-page` | API service and types; the page reads the three notices, recipients and exclusions; the mock (`AvisosContext`, `AvisoEditor`, vacation notice) removed; tests. | ~350 | 3 | Pending |

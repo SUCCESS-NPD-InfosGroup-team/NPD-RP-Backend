@@ -35,6 +35,8 @@ class AssignmentEndRuleTest {
 
 	private final NoticeRecipients recipients = mock(NoticeRecipients.class);
 
+	private final NoticeSettingsService settings = mock(NoticeSettingsService.class);
+
 	/** One step per reminder reached: 1 from 30 to 16 days left, 2 from 15 to 8, 3 from 7 to the end date. */
 	@ParameterizedTest
 	@CsvSource({ "30, 1", "16, 1", "15, 2", "8, 2", "7, 3", "0, 3" })
@@ -156,7 +158,8 @@ class AssignmentEndRuleTest {
 		messages.setBasename("messages");
 		messages.setDefaultEncoding("UTF-8");
 		messages.setFallbackToSystemLocale(false);
-		return new AssignmentEndRule(resources, new AssignmentEndProperties(List.of(30, 15, 7)), recipients,
+		when(settings.sendDays(NoticeType.ASSIGNMENT_END)).thenReturn(List.of(30, 15, 7));
+		return new AssignmentEndRule(resources, settings, recipients,
 				new NoticeLinkProperties(frontendUrl), messages);
 	}
 

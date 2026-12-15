@@ -29,25 +29,25 @@ class ProbationEndPropertiesTest {
 	/** The defaults are valid, and the form shipped with the application exists. */
 	@Test
 	void acceptsTheDefaults() {
-		assertThat(VALIDATOR.validate(new ProbationEndProperties(15, 7, FORM))).isEmpty();
+		assertThat(VALIDATOR.validate(new ProbationEndProperties(7, FORM))).isEmpty();
 	}
 
 	/** Both thresholds must be positive. */
 	@Test
 	void requiresPositiveThresholds() {
-		assertThat(VALIDATOR.validate(new ProbationEndProperties(0, 0, FORM)))
+		assertThat(VALIDATOR.validate(new ProbationEndProperties(0, FORM)))
 			.extracting(violation -> violation.getPropertyPath().toString())
-			.containsExactlyInAnyOrder("firstNoticeDays", "resendEveryDays");
+			.containsExactly("resendEveryDays");
 	}
 
 	/** A form that is not a file under mail/attachments/ stops the startup; a blank one is refused too. */
 	@Test
 	void rejectsAMissingForm() {
-		assertThatIllegalArgumentException().isThrownBy(() -> new ProbationEndProperties(15, 7, "no-existe.pdf"))
+		assertThatIllegalArgumentException().isThrownBy(() -> new ProbationEndProperties(7, "no-existe.pdf"))
 			.withMessageContaining("no-existe.pdf");
 		assertThatIllegalArgumentException()
-			.isThrownBy(() -> new ProbationEndProperties(15, 7, "../application.properties"));
-		assertThat(VALIDATOR.validate(new ProbationEndProperties(15, 7, " "))).isNotEmpty();
+			.isThrownBy(() -> new ProbationEndProperties(7, "../application.properties"));
+		assertThat(VALIDATOR.validate(new ProbationEndProperties(7, " "))).isNotEmpty();
 	}
 
 	/** The history link of a collaborator, absent without a frontend URL. */

@@ -7,20 +7,20 @@ import org.springframework.core.io.ClassPathResource;
 import org.springframework.validation.annotation.Validated;
 
 /**
- * Thresholds and form of the probation end notice to Operations ({@code app.notifications.probation-end.*},
+ * Resend interval and form of the probation end notice to Operations ({@code app.notifications.probation-end.*},
  * {@code docs/specs/SCRUM-243/design.md} Decision 4). The recipients are the platform users with the role
- * ({@code docs/specs/SCRUM-313/design.md}), not a setting.
+ * ({@code docs/specs/SCRUM-313/design.md}), not a setting, and the days of the first notice are in the database
+ * ({@code docs/specs/SCRUM-59/design.md} Decision 1).
  * <p>
- * The application does not start if a threshold is not positive, or if the form is not a file under
+ * The application does not start if the interval is not positive, or if the form is not a file under
  * {@code mail/attachments/}: a wrong name shows at startup instead of at the first send.
  *
- * @param firstNoticeDays days before day 90 of the first notice (15)
  * @param resendEveryDays days between two notices while no evaluation is logged (7)
  * @param form file name of the evaluation form under {@code mail/attachments/}
  */
 @Validated
 @ConfigurationProperties("app.notifications.probation-end")
-public record ProbationEndProperties(@Min(1) int firstNoticeDays, @Min(1) int resendEveryDays,
+public record ProbationEndProperties(@Min(1) int resendEveryDays,
 		@NotBlank String form) {
 
 	/**
