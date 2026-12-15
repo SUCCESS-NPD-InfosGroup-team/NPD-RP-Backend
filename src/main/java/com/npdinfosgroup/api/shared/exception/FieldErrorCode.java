@@ -74,6 +74,12 @@ public enum FieldErrorCode {
 	NOT_IN_PROJECT,
 
 	/** The list has more items than allowed. */
-	TOO_MANY
+	TOO_MANY,
+
+	/** A number outside its limits, given as the first two message arguments. */
+	OUT_OF_RANGE,
+
+	/** A value of a list that is not lower than the one before it. */
+	NOT_DESCENDING
 
 }
