@@ -1,6 +1,7 @@
 package com.npdinfosgroup.api.notifications.service;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 
 import com.npdinfosgroup.api.access.dto.response.ActiveUser;
@@ -10,6 +11,8 @@ import com.npdinfosgroup.api.notifications.client.NoticeMailProperties;
 import com.npdinfosgroup.api.notifications.dto.response.NoticeExclusionResponse;
 import com.npdinfosgroup.api.notifications.dto.response.NoticeRoleResponse;
 import com.npdinfosgroup.api.notifications.dto.response.NoticeSettingResponse;
+import com.npdinfosgroup.api.notifications.dto.response.NoticeSettingSummaryResponse;
+import com.npdinfosgroup.api.notifications.dto.response.NoticeSettingsResponse;
 import com.npdinfosgroup.api.notifications.dto.response.NoticeUserResponse;
 import com.npdinfosgroup.api.notifications.persistence.entity.NoticeExclusion;
 import com.npdinfosgroup.api.notifications.persistence.entity.NoticeSetting;
@@ -52,6 +55,19 @@ public class NoticeSettingsQueryService {
 		this.users = users;
 		this.mail = mail;
 		this.probation = probation;
+	}
+
+	/**
+	 * The three notices with their send days and how many people each one excludes, for the list of the page.
+	 *
+	 * @return the notices, in the order of the page
+	 */
+	@Transactional(readOnly = true)
+	public NoticeSettingsResponse list() {
+		return new NoticeSettingsResponse(Arrays.stream(NoticeKind.values())
+			.map(kind -> new NoticeSettingSummaryResponse(kind.path(), setting(kind).getSendDays(),
+					exclusions.findByType(kind.type()).size()))
+			.toList());
 	}
 
 	/**
