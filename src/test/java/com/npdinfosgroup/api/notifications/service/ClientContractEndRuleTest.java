@@ -152,6 +152,23 @@ class ClientContractEndRuleTest {
 		verifyNoInteractions(recipients);
 	}
 
+	/** SCRUM-59 CA-06: the preview is the soonest project of the next year, as on its first notice. */
+	@Test
+	void previewsTheSoonestProject() {
+		when(projects.contractsEndingBetween(TODAY, TODAY.plusDays(365)))
+			.thenReturn(List.of(project(1, 100), project(2, 200)));
+		ClientContractEndRule rule = rule(CUSTOMER_SUCCESS, "");
+
+		assertThat(rule.preview(TODAY)).hasValueSatisfying(notice -> {
+			assertThat(notice.subjectKey()).isEqualTo("project:1");
+			assertThat(notice.step()).isEqualTo(1);
+			assertThat(notice.subject()).endsWith("(30 días)");
+			assertThat(notice.cc()).isEqualTo(OPERATIONS);
+		});
+		when(projects.contractsEndingBetween(TODAY, TODAY.plusDays(365))).thenReturn(List.of());
+		assertThat(rule.preview(TODAY)).isEmpty();
+	}
+
 	private ClientContractEndRule rule(List<String> customerSuccess, String frontendUrl) {
 		return rule(customerSuccess, OPERATIONS, frontendUrl);
 	}

@@ -113,6 +113,22 @@ public class ClientContractEndRule implements NoticeRule {
 	}
 
 	/**
+	 * The client contract end notice of the project whose contract ends soonest, built as on its first notice.
+	 *
+	 * @param today the day of the request, in the business time zone
+	 * @return the notice, or empty when no active project's contract ends in the next year
+	 */
+	@Override
+	public Optional<NoticeCandidate> preview(LocalDate today) {
+		return projects.contractsEndingBetween(today, today.plusDays(PREVIEW_DAYS))
+			.stream()
+			.findFirst()
+			.map(project -> candidate(project,
+					NoticeRule.firstNoticeDay(project.contractEndDate(), settings.sendDays(type()).getFirst(), today),
+					recipients.of(type(), Role.CUSTOMER_SUCCESS), recipients.of(type(), Role.OPERATIONS_ADMINISTRATOR)));
+	}
+
+	/**
 	 * The step reached with some days left: the reminder from the second threshold down to the end
 	 * date, the first notice before it (design Decision 2).
 	 *

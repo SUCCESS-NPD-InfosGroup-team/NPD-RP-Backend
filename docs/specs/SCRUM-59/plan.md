@@ -1,7 +1,7 @@
 # SCRUM-59 — Plan
 
 PRs in merge order, all into `develop` of their repository. Each one under 400 changed lines, with its own
-tests. Backend PRs 1 to 4 are stacked: each one starts from the previous branch, so merge them in order.
+tests. Backend PRs 1 to 4 and frontend PRs 5 to 7 are stacked: each one starts from the previous branch, so merge them in order.
 
 | # | Repo · branch | Content | Est. lines | Depends on | Status |
 |---|---------------|---------|-----------:|------------|--------|
@@ -12,8 +12,12 @@ tests. Backend PRs 1 to 4 are stacked: each one starts from the previous branch,
 | 3a | backend · `feature/SCRUM-59-notice-settings-read` | `NoticeKind`; `NoticeSettingsQueryService.detail` and its responses; tests. | 385 | 2 | In review: [#228](https://github.com/SUCCESS-NPD-InfosGroup-team/NPD-RP-Backend/pull/228) |
 | 3b | backend · `feature/SCRUM-59-notice-settings-endpoints` | `NoticeSettingsQueryService.list`; `GET` list and detail (`NoticeSettingController`), security rule, OpenAPI; tests. | 255 | 3a | In review: [#229](https://github.com/SUCCESS-NPD-InfosGroup-team/NPD-RP-Backend/pull/229) |
 | 3c | backend · `feature/SCRUM-59-notice-settings-save` | `NoticeSettingsEditService`: validation of `sendDays` and `excludedUserIds`, replacing the exclusion list, audit; error codes and messages; tests. | 391 | 3b | In review: [#230](https://github.com/SUCCESS-NPD-InfosGroup-team/NPD-RP-Backend/pull/230) |
-| 3d | backend · `feature/SCRUM-59-notice-settings-put` | `PUT /notifications/settings/{type}`; `lastChange` in the detail; tests. | ~150 | 3c | In review |
-| 4 | backend · `feature/SCRUM-59-notice-preview` | `NoticeRule.preview` in the three rules; `GET …/preview`; tests. | ~300 | 3d | Pending |
-| 5 | frontend · `feature/SCRUM-59-notice-settings-page` | API service and types; the page reads the three notices, recipients and exclusions; the mock (`AvisosContext`, `AvisoEditor`, vacation notice) removed; tests. | ~350 | 3d | Pending |
-| 6 | frontend · `feature/SCRUM-59-notice-settings-edit` | Editing the days with validation, the exclusion search, «Descartar» and «Guardar cambios», «Último cambio»; tests. | ~350 | 5 | Pending |
-| 7 | frontend · `feature/SCRUM-59-notice-preview` | Preview panel with the struck-through recipients and the e-mail in an `iframe`; tests. | ~200 | 4, 6 | Pending |
+| 3d | backend · `feature/SCRUM-59-notice-settings-put` | `PUT /notifications/settings/{type}`; `lastChange` in the detail; tests. | 126 | 3c | In review: [#231](https://github.com/SUCCESS-NPD-InfosGroup-team/NPD-RP-Backend/pull/231) |
+| 4 | backend · `feature/SCRUM-59-notice-preview` | `NoticeRule.preview` in the three rules; `NoticePreviewService`; `GET …/preview`; tests. | 309 | 3d | In review: [#232](https://github.com/SUCCESS-NPD-InfosGroup-team/NPD-RP-Backend/pull/232) |
+| 5a | frontend · `feature/SCRUM-59-notice-settings-api` | API service and types; fixed texts of each notice; `components/avisos` counts toward coverage; tests. | 250 | 3d | In review: [#112](https://github.com/SUCCESS-NPD-InfosGroup-team/NPD-RP-frontend/pull/112) |
+| 5b | frontend · `feature/SCRUM-59-notice-settings-parts` | Notice list, timeline, fixed recipients and exclusion table; styles; tests. | 312 | 5a | In review: [#113](https://github.com/SUCCESS-NPD-InfosGroup-team/NPD-RP-frontend/pull/113) |
+| 5c | frontend · `feature/SCRUM-59-notice-settings-view` | The page reads the real notices (read-only); route of «Avisos»; `AvisosContext` mock removed; tests. | 395 | 5b | In review: [#114](https://github.com/SUCCESS-NPD-InfosGroup-team/NPD-RP-frontend/pull/114) |
+| 5d | frontend · `chore/SCRUM-59-remove-notice-mock` | Mock `Avisoeditor` and `AvisoConfig` removed. | 308 | 5c | In review: [#115](https://github.com/SUCCESS-NPD-InfosGroup-team/NPD-RP-frontend/pull/115) |
+| 6a | frontend · `feature/SCRUM-59-notice-settings-edit` | Editing the days with validation, removing exclusions, «Descartar» and «Guardar cambios», «Último cambio»; tests. | 353 | 5d | In review: [#116](https://github.com/SUCCESS-NPD-InfosGroup-team/NPD-RP-frontend/pull/116) |
+| 6b | frontend · `feature/SCRUM-59-notice-exclusion-picker` | Exclusion search and «Excluir»; tests. | 98 | 6a | In review: [#117](https://github.com/SUCCESS-NPD-InfosGroup-team/NPD-RP-frontend/pull/117) |
+| 7 | frontend · `feature/SCRUM-59-notice-preview-panel` | Preview panel with the struck-through recipients and the e-mail in a sandboxed `iframe`; tests. | 144 | 4, 6b | In review: [#118](https://github.com/SUCCESS-NPD-InfosGroup-team/NPD-RP-frontend/pull/118) |
