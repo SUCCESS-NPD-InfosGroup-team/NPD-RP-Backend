@@ -14,6 +14,7 @@ import com.npdinfosgroup.api.notifications.dto.NoticeContent;
 import com.npdinfosgroup.api.notifications.persistence.entity.NoticeType;
 import com.npdinfosgroup.api.planner.dto.response.ProbationEndingResource;
 import com.npdinfosgroup.api.planner.service.ResourceSearchService;
+import com.npdinfosgroup.api.shared.security.Role;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.context.MessageSource;
@@ -46,6 +47,10 @@ public class ProbationEndRule implements NoticeRule {
 
 	private final ProbationEndProperties properties;
 
+	private final NoticeSettingsService settings;
+
+	private final NoticeRecipients recipients;
+
 	private final NoticeLinkProperties links;
 
 	private final MessageSource messages;
@@ -55,15 +60,19 @@ public class ProbationEndRule implements NoticeRule {
 	 *
 	 * @param resources gives the people whose probation is ending
 	 * @param timeline tells who already has the probation evaluation logged
-	 * @param properties recipients, thresholds and form
+	 * @param properties resend interval and form
+	 * @param settings the days of the first notice, changed from the «Avisos» page (SCRUM-59)
+	 * @param recipients the platform users of each role
 	 * @param links base URL of the frontend, for the «Registrar evaluación» button
 	 * @param messages texts of the e-mail, in {@code messages.properties}
 	 */
 	ProbationEndRule(ResourceSearchService resources, TimelineQueryService timeline, ProbationEndProperties properties,
-			NoticeLinkProperties links, MessageSource messages) {
+			NoticeSettingsService settings, NoticeRecipients recipients, NoticeLinkProperties links, MessageSource messages) {
 		this.resources = resources;
 		this.timeline = timeline;
 		this.properties = properties;
+		this.settings = settings;
+		this.recipients = recipients;
 		this.links = links;
 		this.messages = messages;
 	}
@@ -90,24 +99,48 @@ public class ProbationEndRule implements NoticeRule {
 	@Override
 	public List<NoticeCandidate> dueOn(LocalDate today) {
 		List<ProbationEndingResource> people = resources.probationEndingBetween(today,
-				today.plusDays(properties.firstNoticeDays()));
+				today.plusDays(firstNoticeDays()));
 		if (people.isEmpty()) {
 			return List.of();
 		}
 		Set<Long> evaluated = timeline.withProbationEvaluation(people.stream().map(ProbationEndingResource::id).toList());
+		List<String> operations = recipients.of(NoticeType.PROBATION_END, Role.OPERATIONS_ADMINISTRATOR);
+		if (operations.isEmpty()) {
+			// SCRUM-313 CA-06: recorded anyway, their delivery fails with the reason
+			log.warn("No active Operations user: the probation end notices of {} have no recipient", today);
+		}
 		List<NoticeCandidate> due = new ArrayList<>();
 		for (ProbationEndingResource person : people) {
 			if (evaluated.contains(person.id())) {
 				continue;
 			}
 			try {
-				due.add(candidate(person, today));
+				due.add(candidate(person, today, operations));
 			}
 			catch (RuntimeException ex) {
 				log.error("Probation end notice of employee {} could not be built", person.id(), ex);
 			}
 		}
 		return due;
+	}
+
+	/**
+	 * The probation end notice of the person whose period ends soonest without an evaluation, built as on
+	 * its first notice.
+	 *
+	 * @param today the day of the request, in the business time zone
+	 * @return the notice, or empty when no period ends in the next year
+	 */
+	@Override
+	public Optional<NoticeCandidate> preview(LocalDate today) {
+		List<ProbationEndingResource> people = resources.probationEndingBetween(today, today.plusDays(PREVIEW_DAYS));
+		Set<Long> evaluated = timeline.withProbationEvaluation(people.stream().map(ProbationEndingResource::id).toList());
+		return people.stream()
+			.filter(person -> !evaluated.contains(person.id()))
+			.findFirst()
+			.map(person -> candidate(person,
+					NoticeRule.firstNoticeDay(person.probationEndDate(), firstNoticeDays(), today),
+					recipients.of(type(), Role.OPERATIONS_ADMINISTRATOR)));
 	}
 
 	/**
@@ -118,11 +151,12 @@ public class ProbationEndRule implements NoticeRule {
 	 * @return the step, from 1
 	 */
 	int stepFor(long daysLeft) {
-		long elapsed = properties.firstNoticeDays() - Math.max(0, Math.min(daysLeft, properties.firstNoticeDays()));
+		int firstNoticeDays = firstNoticeDays();
+		long elapsed = firstNoticeDays - Math.max(0, Math.min(daysLeft, firstNoticeDays));
 		return 1 + (int) (elapsed / properties.resendEveryDays());
 	}
 
-	private NoticeCandidate candidate(ProbationEndingResource person, LocalDate today) {
+	private NoticeCandidate candidate(ProbationEndingResource person, LocalDate today, List<String> operations) {
 		long daysLeft = ChronoUnit.DAYS.between(today, person.probationEndDate());
 		String days = days(daysLeft);
 		String endDate = DATE.format(person.probationEndDate());
@@ -145,7 +179,7 @@ public class ProbationEndRule implements NoticeRule {
 						orNone(person.projectName()), orNone(person.leaderName()), endDate, days)),
 				url.map(link -> text("action")).orElse(null), url.orElse(null));
 		return new NoticeCandidate("employee:" + person.id(), person.probationEndDate(), stepFor(daysLeft),
-				properties.operations(), List.of(), subject, content, List.of(properties.form()));
+				operations, List.of(), subject, content, List.of(properties.form()));
 	}
 
 	/** «hoy», «1 día» or «N días». */
@@ -157,6 +191,10 @@ public class ProbationEndRule implements NoticeRule {
 	}
 
 	/** A missing value of the table, shown as «—». */
+	private int firstNoticeDays() {
+		return settings.sendDays(type()).getFirst();
+	}
+
 	private String orNone(String value) {
 		return value == null || value.isBlank() ? text("none") : value;
 	}

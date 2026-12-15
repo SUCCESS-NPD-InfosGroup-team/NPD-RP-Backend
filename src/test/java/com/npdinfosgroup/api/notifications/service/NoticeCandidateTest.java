@@ -42,11 +42,9 @@ class NoticeCandidateTest {
 		assertThat(candidate.attachments()).containsExactly("evaluacion.pdf");
 	}
 
-	/** Subject key, end date, a positive step, a recipient, a subject line and the content are required. */
+	/** Subject key, end date, a positive step, a subject line and the content are required. */
 	@Test
 	void rejectsAnIncompleteCandidate() {
-		List<String> none = List.of();
-
 		assertThatThrownBy(() -> new NoticeCandidate(null, DUE, 1, TO, null, "Asunto", CONTENT, null))
 			.hasMessageContaining("subject key");
 		assertThatThrownBy(() -> new NoticeCandidate(" ", DUE, 1, TO, null, "Asunto", CONTENT, null))
@@ -55,16 +53,18 @@ class NoticeCandidateTest {
 			.hasMessageContaining("end date");
 		assertThatThrownBy(() -> new NoticeCandidate("project:12", DUE, 0, TO, null, "Asunto", CONTENT, null))
 			.hasMessageContaining("step");
-		assertThatThrownBy(() -> new NoticeCandidate("project:12", DUE, 1, none, null, "Asunto", CONTENT, null))
-			.hasMessageContaining("recipient");
-		assertThatThrownBy(() -> new NoticeCandidate("project:12", DUE, 1, null, null, "Asunto", CONTENT, null))
-			.hasMessageContaining("recipient");
 		assertThatThrownBy(() -> new NoticeCandidate("project:12", DUE, 1, TO, null, null, CONTENT, null))
 			.hasMessageContaining("subject line");
 		assertThatThrownBy(() -> new NoticeCandidate("project:12", DUE, 1, TO, null, "", CONTENT, null))
 			.hasMessageContaining("subject line");
 		assertThatThrownBy(() -> new NoticeCandidate("project:12", DUE, 1, TO, null, "Asunto", null, null))
 			.hasMessageContaining("content");
+	}
+
+	/** SCRUM-313 CA-06: no recipient is allowed here; the notice is recorded and its delivery fails. */
+	@Test
+	void acceptsNoRecipient() {
+		assertThat(new NoticeCandidate("project:12", DUE, 1, null, null, "Asunto", CONTENT, null).to()).isEmpty();
 	}
 
 }

@@ -24,11 +24,12 @@ import org.springframework.jdbc.core.simple.JdbcClient;
  * The client contract end notice run by the real notice job against the database
  * ({@code docs/specs/SCRUM-194/design.md}): the 30- and 15-day notices of one end date, no duplicates, a
  * moved date starting again, nothing after the end, and nothing for a project without end date (spec
- * CA-01, CA-02, CA-03, CA-05, CA-07, CA-09). The e-mails go to the log sender.
+ * CA-01, CA-02, CA-03, CA-05, CA-07, CA-09), sent to the ACTIVE users of each role (SCRUM-313). The
+ * e-mails go to the log sender.
  * <p>
  * The dates are far in the future, so the projects of other tests never get a notice here.
  */
-@SpringBootTest(properties = "app.notifications.client-contract-end.sales=ventas@infosgroup.com")
+@SpringBootTest
 @Import(TestcontainersConfiguration.class)
 class ClientContractEndNoticeIntegrationTest {
 
@@ -50,6 +51,7 @@ class ClientContractEndNoticeIntegrationTest {
 	/** Client "CN BANESCO" with "CN Portal" (contract ends on {@link #END}) and "CN Sin fecha" (no end). */
 	@BeforeEach
 	void createProjects() {
+		NoticeTestUsers.createAll(jdbc);
 		long client = jdbc.sql("INSERT INTO client (name) VALUES ('CN BANESCO') RETURNING id").query(Long.class).single();
 		portalId = insertProject(client, "CN Portal", END);
 		sinFechaId = insertProject(client, "CN Sin fecha", null);
@@ -58,6 +60,7 @@ class ClientContractEndNoticeIntegrationTest {
 	/** Deletes the notices and rows of the test. */
 	@AfterEach
 	void cleanUp() {
+		NoticeTestUsers.deleteAll(jdbc);
 		jdbc.sql("DELETE FROM notice WHERE subject_key IN (:keys)")
 			.param("keys", List.of("project:" + portalId, "project:" + sinFechaId))
 			.update();
@@ -85,17 +88,40 @@ class ClientContractEndNoticeIntegrationTest {
 			.containsExactly(tuple(END, 1), tuple(END, 2));
 	}
 
-	/** The notice is recorded with its recipients and sent through the log sender. */
+	/** Recorded to the ACTIVE Customer Success users, the Operations users in copy, and sent (SCRUM-313). */
 	@Test
 	void recordsTheRecipientsAndSendsIt() {
 		runs.runNow(END.minusDays(30));
 
 		assertThat(noticesOf(portalId)).singleElement().satisfies(notice -> {
 			assertThat(notice.getType()).isEqualTo(NoticeType.CLIENT_CONTRACT_END);
-			assertThat(notice.getRecipients()).isEqualTo("ventas@infosgroup.com");
-			assertThat(notice.getCc()).isEqualTo("operaciones.npd@infosgroup.com");
+			assertThat(List.of(notice.getRecipients().split(","))).contains(NoticeTestUsers.CUSTOMER_SUCCESS)
+				.doesNotContain(NoticeTestUsers.PENDING_CUSTOMER_SUCCESS, NoticeTestUsers.OPERATIONS);
+			assertThat(List.of(notice.getCc().split(","))).contains(NoticeTestUsers.OPERATIONS);
 			assertThat(notice.getSubject()).isEqualTo("Fin de contrato próximo: CN BANESCO · CN Portal (30 días)");
 			assertThat(notice.getStatus()).isEqualTo(NoticeStatus.SENT);
+		});
+	}
+
+	/**
+	 * SCRUM-59 CA-03: a user excluded from the notice is left out of it; the exclusion goes away with the user
+	 * (cascade), when the test deletes them.
+	 */
+	@Test
+	void leavesOutTheExcludedUsers() {
+		jdbc.sql("""
+				INSERT INTO notice_exclusion (notice_setting_id, app_user_id, excluded_by, excluded_at)
+				SELECT s.id, u.id, 'test', now() FROM notice_setting s, app_user u
+				WHERE s.type = 'CLIENT_CONTRACT_END' AND u.email = :email""")
+			.param("email", NoticeTestUsers.OPERATIONS)
+			.update();
+
+		runs.runNow(END.minusDays(30));
+
+		assertThat(noticesOf(portalId)).singleElement().satisfies(notice -> {
+			assertThat(List.of(notice.getRecipients().split(","))).contains(NoticeTestUsers.CUSTOMER_SUCCESS);
+			assertThat(notice.getCc() == null ? List.of() : List.of(notice.getCc().split(",")))
+				.doesNotContain(NoticeTestUsers.OPERATIONS);
 		});
 	}
 

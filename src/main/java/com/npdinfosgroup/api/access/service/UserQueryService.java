@@ -6,15 +6,18 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.stream.Collectors;
 
+import com.npdinfosgroup.api.access.dto.response.ActiveUser;
 import com.npdinfosgroup.api.access.dto.response.UserEmployeeResponse;
 import com.npdinfosgroup.api.access.dto.response.UserResponse;
 import com.npdinfosgroup.api.access.persistence.entity.AppUser;
+import com.npdinfosgroup.api.access.persistence.entity.AppUserState;
 import com.npdinfosgroup.api.access.persistence.repository.AppUserRepository;
 import com.npdinfosgroup.api.planner.dto.response.NpdLeadEmployeeSummary;
 import com.npdinfosgroup.api.planner.service.NpdLeadEmployeeService;
 import com.npdinfosgroup.api.shared.dto.PageInfo;
 import com.npdinfosgroup.api.shared.dto.PageResponse;
 import com.npdinfosgroup.api.shared.exception.NotFoundException;
+import com.npdinfosgroup.api.shared.security.Role;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -70,6 +73,22 @@ public class UserQueryService {
 	@Transactional(readOnly = true)
 	public UserResponse get(long id) {
 		return toResponse(users.findById(id).orElseThrow(() -> new NotFoundException(id)));
+	}
+
+	/**
+	 * The ACTIVE users with a role, for the e-mail notices ({@code docs/specs/SCRUM-313/design.md} Decision 1)
+	 * and their exclusion lists ({@code docs/specs/SCRUM-59/design.md} Decision 3). A PENDING user, who never
+	 * entered the platform, is left out. Read on every call, so a role change counts on the next notice.
+	 *
+	 * @param role the role
+	 * @return the users, by e-mail in alphabetical order; empty if no ACTIVE user has the role
+	 */
+	@Transactional(readOnly = true)
+	public List<ActiveUser> activeUsersWithRole(Role role) {
+		return users.findByRoleAndStateOrderByEmailAsc(role.realmName(), AppUserState.ACTIVE)
+			.stream()
+			.map(user -> new ActiveUser(user.getId(), user.getFullName(), user.getEmail(), user.getRole()))
+			.toList();
 	}
 
 	/**

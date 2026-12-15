@@ -17,6 +17,7 @@ import com.npdinfosgroup.api.notifications.dto.NoticeContent;
 import com.npdinfosgroup.api.notifications.persistence.entity.NoticeType;
 import com.npdinfosgroup.api.planner.dto.response.ProbationEndingResource;
 import com.npdinfosgroup.api.planner.service.ResourceSearchService;
+import com.npdinfosgroup.api.shared.security.Role;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
@@ -25,7 +26,8 @@ import org.springframework.context.support.ResourceBundleMessageSource;
 /**
  * The probation end notice of HE-04-HU-02 ({@code docs/specs/SCRUM-243/design.md}), with the planner and
  * history services mocked and the real texts of {@code messages.properties}: the step for the days left,
- * who is left out, the recipients, the attachment and the content of the e-mail.
+ * who is left out, the recipients by role with the users mocked (SCRUM-313), the attachment and the
+ * content of the e-mail.
  */
 class ProbationEndRuleTest {
 
@@ -38,6 +40,10 @@ class ProbationEndRuleTest {
 	private final ResourceSearchService resources = mock(ResourceSearchService.class);
 
 	private final TimelineQueryService timeline = mock(TimelineQueryService.class);
+
+	private final NoticeRecipients recipients = mock(NoticeRecipients.class);
+
+	private final NoticeSettingsService settings = mock(NoticeSettingsService.class);
 
 	/** One step more every 7 days: 1 from 15 to 9 days left, 2 from 8 to 2, 3 from 1 to day 90 itself. */
 	@ParameterizedTest
@@ -126,6 +132,14 @@ class ProbationEndRuleTest {
 			.containsExactly("employee:1", "employee:2");
 	}
 
+	/** SCRUM-313 CA-06: with no Operations user the notice is still built, with no recipient, so it is logged. */
+	@Test
+	void hasNoRecipientWithoutOperationsUsers() {
+		due(person(1, 10, "Lorena"));
+
+		assertThat(rule(List.of(), "").dueOn(TODAY).getFirst().to()).isEmpty();
+	}
+
 	/** Nobody due gives no notice, and the history is not even asked. */
 	@Test
 	void givesNothingWithoutPeople() {
@@ -141,12 +155,31 @@ class ProbationEndRuleTest {
 	}
 
 	private ProbationEndRule rule(String frontendUrl) {
+		return rule(OPERATIONS, frontendUrl);
+	}
+
+	private ProbationEndRule rule(List<String> operations, String frontendUrl) {
+		when(recipients.of(NoticeType.PROBATION_END, Role.OPERATIONS_ADMINISTRATOR)).thenReturn(operations);
 		ResourceBundleMessageSource messages = new ResourceBundleMessageSource();
 		messages.setBasename("messages");
 		messages.setDefaultEncoding("UTF-8");
 		messages.setFallbackToSystemLocale(false);
-		return new ProbationEndRule(resources, timeline, new ProbationEndProperties(OPERATIONS, 15, 7, FORM),
+		when(settings.sendDays(NoticeType.PROBATION_END)).thenReturn(List.of(15));
+		return new ProbationEndRule(resources, timeline, new ProbationEndProperties(7, FORM), settings, recipients,
 				new NoticeLinkProperties(frontendUrl), messages);
+	}
+
+	/** SCRUM-59 CA-06: the preview is the soonest period without evaluation, as on its first notice. */
+	@Test
+	void previewsTheSoonestPeriodWithoutEvaluation() {
+		when(resources.probationEndingBetween(TODAY, TODAY.plusDays(365)))
+			.thenReturn(List.of(person(1, 5, "Lorena Batista"), person(2, 40, "Lorena Batista")));
+		when(timeline.withProbationEvaluation(List.of(1L, 2L))).thenReturn(Set.of(1L));
+
+		assertThat(rule("").preview(TODAY)).hasValueSatisfying(notice -> {
+			assertThat(notice.subjectKey()).isEqualTo("employee:2");
+			assertThat(notice.subject()).contains("15 días");
+		});
 	}
 
 	private static ProbationEndingResource person(long id, long daysLeft, String lead) {

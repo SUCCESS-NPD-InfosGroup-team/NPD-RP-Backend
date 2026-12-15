@@ -23,5 +23,9 @@ public record ResourceListItemResponse(long id, String employeeNumber, String na
 		@Schema(description = "Proyecto actual; null = «Sin proyecto»") IdName project,
 		@Schema(description = "Cliente del proyecto; null = «Sin proyecto»") IdName client,
 		@Schema(description = "false = proyecto inactivo («No especificado», a corregir); null = «Sin proyecto»") Boolean projectActive,
-		@Schema(description = "`version` del registro, para enviarla al asignar o editar", example = "3") Integer version) {
+		@Schema(description = "`version` del registro, para enviarla al asignar o editar", example = "3") Integer version,
+		@Schema(description = "Correo corporativo; null si no tiene") String email,
+		@Schema(description = "Nombre del perfil (`position` del detalle)", example = "Analista") String positionName,
+		@Schema(description = "Nombre de la modalidad laboral (`workMode` del detalle); null si no tiene",
+				example = "Remoto") String workModeName) {
 }

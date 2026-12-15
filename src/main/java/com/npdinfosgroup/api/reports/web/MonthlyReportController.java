@@ -2,10 +2,12 @@ package com.npdinfosgroup.api.reports.web;
 
 import java.time.YearMonth;
 
+import com.npdinfosgroup.api.reports.dto.request.MonthlyReportDownloadRequest;
 import com.npdinfosgroup.api.reports.dto.response.MonthlyMovementResponse;
 import com.npdinfosgroup.api.reports.dto.response.MonthlyReportDetailResponse;
 import com.npdinfosgroup.api.reports.dto.response.MonthlyReportSummaryResponse;
 import com.npdinfosgroup.api.reports.service.MonthlyMovementQueryService;
+import com.npdinfosgroup.api.reports.service.MonthlyReportDownloadService;
 import com.npdinfosgroup.api.reports.service.MonthlyReportQueryService;
 import com.npdinfosgroup.api.shared.dto.PageResponse;
 import io.swagger.v3.oas.annotations.Operation;
@@ -22,12 +24,15 @@ import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
  * The «Reporte mensual» tab of the Tablero (HE-06 HU-02, SCRUM-265): the months, one month with its 12-month
- * chart, and its movements. Read only; only the Operations administrator can open it (spec CA-03).
+ * chart, and its movements; and the record of its downloads (HE-06 HU-03, SCRUM-105). Only the Operations
+ * administrator can open it (spec CA-03).
  */
 @RestController
 @RequestMapping("/api/{version}/reports/monthly")
@@ -40,15 +45,20 @@ class MonthlyReportController {
 
 	private final MonthlyMovementQueryService movements;
 
+	private final MonthlyReportDownloadService downloads;
+
 	/**
 	 * Creates the controller.
 	 *
 	 * @param queries reads the months
 	 * @param movements reads the movements of a month
+	 * @param downloads records the downloads of a month
 	 */
-	MonthlyReportController(MonthlyReportQueryService queries, MonthlyMovementQueryService movements) {
+	MonthlyReportController(MonthlyReportQueryService queries, MonthlyMovementQueryService movements,
+			MonthlyReportDownloadService downloads) {
 		this.queries = queries;
 		this.movements = movements;
+		this.downloads = downloads;
 	}
 
 	/**
@@ -145,6 +155,41 @@ class MonthlyReportController {
 			@DateTimeFormat(pattern = "yyyy-MM") YearMonth period,
 			@ParameterObject Pageable pageable) {
 		return ResponseEntity.ok(movements.movements(period, pageable));
+	}
+
+	/**
+	 * Records a download of a generated month in the audit log.
+	 *
+	 * @param period the month, {@code yyyy-MM}
+	 * @param request the format of the file
+	 * @return 204 once it is recorded
+	 */
+	@PostMapping(path = "/{period}/downloads", version = "v1")
+	@Operation(summary = "Registrar la descarga de un mes", description = """
+			Deja en la auditoría la descarga de un mes generado (HE-06 HU-03 CA-03): quién (`actor`, el usuario \
+			de Keycloak), cuándo, el mes y el formato. La pantalla lo llama antes de armar el archivo con los \
+			mismos datos que muestra (CA-02) y no entrega el archivo si falla.
+
+			- `format`: `XLSX` o `PDF` (CA-01).
+			- En `audit_log` queda una acción `DOWNLOAD` de `monthly_report` (el id del reporte) con los \
+			campos `period` y `format` como valor nuevo.""")
+	@ApiResponse(responseCode = "204", description = "La descarga quedó registrada", content = @Content)
+	@ApiResponse(responseCode = "400", description = """
+			`period` no es un mes `AAAA-MM` o el cuerpo no es JSON (`INVALID_REQUEST`), o falta `format` o no \
+			es `XLSX` ni `PDF` (`VALIDATION_FAILED`, detalle en `errors`)""",
+			content = @Content(mediaType = PROBLEM_JSON, schema = @Schema(implementation = ProblemDetail.class)))
+	@ApiResponse(responseCode = "401", description = "Sin token o token inválido (`UNAUTHORIZED`)",
+			content = @Content(mediaType = PROBLEM_JSON, schema = @Schema(implementation = ProblemDetail.class)))
+	@ApiResponse(responseCode = "403", description = "El rol no es Operations administrator (`FORBIDDEN`)",
+			content = @Content(mediaType = PROBLEM_JSON, schema = @Schema(implementation = ProblemDetail.class)))
+	@ApiResponse(responseCode = "404", description = "Mes fuera de rango o no generado (`NOT_FOUND`)",
+			content = @Content(mediaType = PROBLEM_JSON, schema = @Schema(implementation = ProblemDetail.class)))
+	ResponseEntity<Void> download(
+			@Parameter(description = "Mes, `AAAA-MM`", example = "2026-12") @PathVariable
+			@DateTimeFormat(pattern = "yyyy-MM") YearMonth period,
+			@RequestBody MonthlyReportDownloadRequest request) {
+		downloads.record(period, request);
+		return ResponseEntity.noContent().build();
 	}
 
 }

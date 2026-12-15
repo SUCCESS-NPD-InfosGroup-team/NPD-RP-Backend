@@ -134,10 +134,19 @@ class ResourceSearchControllerTest {
 	 */
 	@Test
 	void describesEachRow() {
+		jdbc.sql("""
+				UPDATE employee SET email = 'ana.torres@infosgroup.com',
+				       work_modality_id = (SELECT id FROM work_modality WHERE code = 'VIRTUAL')
+				WHERE code = '1045'""").update();
+		String virtual = jdbc.sql("SELECT name FROM work_modality WHERE code = 'VIRTUAL'").query(String.class).single();
+
 		search("?q=1045", "npd-leader").expectStatus()
 			.isOk()
 			.expectBody()
 			.jsonPath("$.items[0].employeeNumber").isEqualTo("1045")
+			.jsonPath("$.items[0].email").isEqualTo("ana.torres@infosgroup.com")
+			.jsonPath("$.items[0].positionName").isEqualTo("RT Analista")
+			.jsonPath("$.items[0].workModeName").isEqualTo(virtual)
 			.jsonPath("$.items[0].level").isEqualTo(3)
 			.jsonPath("$.items[0].clientRole").isEqualTo("RT QA Funcional")
 			.jsonPath("$.items[0].leader.name").isEqualTo("Lorena Batista")
@@ -177,6 +186,8 @@ class ResourceSearchControllerTest {
 			.isOk()
 			.expectBody()
 			.jsonPath("$.items[0].situation.code").isEqualTo("SIN_PROYECTO")
+			.jsonPath("$.items[0].email").doesNotExist()
+			.jsonPath("$.items[0].workModeName").doesNotExist()
 			.jsonPath("$.items[0].projectId").doesNotExist()
 			.jsonPath("$.items[0].project").doesNotExist()
 			.jsonPath("$.items[0].client").doesNotExist()
@@ -232,6 +243,32 @@ class ResourceSearchControllerTest {
 		expectNames("?situation=PENDIENTE_CONFIRMACION", "Luis Barría");
 		expectNames("?situation=SIN_PROYECTO&status=ACTIVO", "Rocío Batista");
 		expectNames("?projectId=" + tigoProjectId + "&level=4");
+	}
+
+	/**
+	 * SCRUM-262: the drill-down of the Tablero role chart. «Otros roles» repeats {@code clientRoleId} and
+	 * gets anyone with one of those roles; «No especificado» gets only the people without a role.
+	 */
+	@Test
+	void filtersBySeveralRolesOrWithoutRole() {
+		expectNames("?clientRoleId=" + functionalRoleId + "&clientRoleId=" + automationRoleId, "Fernanda Ríos",
+				"Luis Barría", "Ana Torres", "Lorena Batista", "Daniela Guerra", "Héctor Zúñiga");
+		expectNames("?clientRoleId=" + automationRoleId + "&clientRoleId=", "Luis Barría", "Daniela Guerra");
+		expectNames("?withoutClientRole=true", "Pedro Salida", "Rocío Batista");
+		expectNames("?withoutClientRole=true&status=ACTIVO&status=LICENCIA", "Rocío Batista");
+		expectNames("?withoutClientRole=false&clientRoleId=" + automationRoleId, "Luis Barría", "Daniela Guerra");
+	}
+
+	/** SCRUM-262: a role and «No especificado» at once contradict each other. */
+	@Test
+	void rejectsARoleWithoutRole() {
+		search("?withoutClientRole=true&clientRoleId=" + functionalRoleId, "guest").expectStatus()
+			.isBadRequest()
+			.expectBody()
+			.jsonPath("$.code").isEqualTo("VALIDATION_FAILED")
+			.jsonPath("$.errors[0].field").isEqualTo("withoutClientRole")
+			.jsonPath("$.errors[0].code").isEqualTo("CONFLICTING_VALUES")
+			.jsonPath("$.errors[0].message").isEqualTo("Elige un rol o «No especificado», no ambos.");
 	}
 
 	/**

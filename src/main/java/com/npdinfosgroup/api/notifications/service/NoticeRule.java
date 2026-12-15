@@ -2,6 +2,7 @@ package com.npdinfosgroup.api.notifications.service;
 
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Optional;
 
 import com.npdinfosgroup.api.notifications.persistence.entity.NoticeType;
 
@@ -37,5 +38,32 @@ public interface NoticeRule {
 	 * @return the notices to send that day; already sent ones are skipped by the run
 	 */
 	List<NoticeCandidate> dueOn(LocalDate today);
+
+	/**
+	 * The notice of the soonest real case in the next {@value #PREVIEW_DAYS} days, as it would be sent on the
+	 * day of its first notice, for the preview of the «Avisos» page ({@code docs/specs/SCRUM-59/design.md}
+	 * Decision 6). Nothing is recorded or sent.
+	 *
+	 * @param today the day of the request, in the business time zone
+	 * @return the notice, or empty when nothing of this kind ends in the next year
+	 */
+	Optional<NoticeCandidate> preview(LocalDate today);
+
+	/** How far ahead the preview looks for a real case. */
+	int PREVIEW_DAYS = 365;
+
+	/**
+	 * The day of the first notice of an end date, or today when that day has passed: the day a preview is
+	 * built as.
+	 *
+	 * @param endDate the end date of the case
+	 * @param firstNoticeDays days before the end date of the first notice
+	 * @param today the day of the request
+	 * @return the later of the two days
+	 */
+	static LocalDate firstNoticeDay(LocalDate endDate, int firstNoticeDays, LocalDate today) {
+		LocalDate first = endDate.minusDays(firstNoticeDays);
+		return first.isAfter(today) ? first : today;
+	}
 
 }

@@ -1,11 +1,14 @@
 package com.npdinfosgroup.api.planner.persistence.query;
 
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.Collection;
+import java.util.List;
 
 import com.npdinfosgroup.api.planner.dto.request.UpcomingEventType;
 import com.npdinfosgroup.api.planner.persistence.entity.Employee;
 import com.npdinfosgroup.api.planner.persistence.entity.UpcomingEvent;
+import jakarta.persistence.criteria.Predicate;
 import jakarta.persistence.criteria.Root;
 import jakarta.persistence.criteria.Subquery;
 import org.springframework.data.jpa.domain.Specification;
@@ -90,6 +93,35 @@ public final class UpcomingEventSpecifications {
 	 */
 	public static Specification<UpcomingEvent> ofClient(long clientId) {
 		return (root, query, cb) -> cb.equal(root.get("clientId"), clientId);
+	}
+
+	/**
+	 * Events of the people with a status or a role (SCRUM-262): only the rows of one person whose record
+	 * matches, so client contract ends, which belong to a whole project, are left out.
+	 *
+	 * @param status status code of the people, or {@code null} for any status
+	 * @param clientRoleId role in the client of the people, or {@code null} for any role
+	 * @param withoutClientRole {@code true} for only the people without a role in the client
+	 * @return the filter
+	 */
+	public static Specification<UpcomingEvent> ofPeople(String status, Long clientRoleId, boolean withoutClientRole) {
+		return (root, query, cb) -> {
+			Subquery<Long> people = query.subquery(Long.class);
+			Root<Employee> employee = people.from(Employee.class);
+			List<Predicate> conditions = new ArrayList<>();
+			conditions.add(cb.equal(employee.get("id"), root.get("employeeId")));
+			if (status != null) {
+				conditions.add(cb.equal(employee.get("status").get("code"), status));
+			}
+			if (clientRoleId != null) {
+				conditions.add(cb.equal(employee.get("clientRoleId"), clientRoleId));
+			}
+			if (withoutClientRole) {
+				conditions.add(cb.isNull(employee.get("clientRoleId")));
+			}
+			people.select(employee.get("id")).where(conditions.toArray(Predicate[]::new));
+			return cb.and(cb.isNotNull(root.get("employeeId")), cb.exists(people));
+		};
 	}
 
 	/**

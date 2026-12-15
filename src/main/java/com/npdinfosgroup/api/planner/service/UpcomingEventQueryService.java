@@ -10,6 +10,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
+import com.npdinfosgroup.api.planner.dto.request.ResourceCountFilter;
 import com.npdinfosgroup.api.planner.dto.request.UpcomingEventCriteria;
 import com.npdinfosgroup.api.planner.dto.request.UpcomingEventType;
 import com.npdinfosgroup.api.planner.dto.response.EventNoticeResponse;
@@ -138,18 +139,29 @@ public class UpcomingEventQueryService {
 	 * «Vencimientos próximos» panel of the Tablero (SCRUM-260); their number is the «Vencen en 30 días»
 	 * card (SCRUM-256). Unlike the strip, it leaves out the vacation starts and the pending confirmations,
 	 * which have already ended. Every end of the window is returned: one per current person and type plus
-	 * one per active project at most.
+	 * one per active project at most. With the filters of the Tablero (SCRUM-262), the ends of the client,
+	 * and with a status or a role only the ends of the people that match, without contract ends.
 	 *
+	 * @param filter the filters of the Tablero, or {@link ResourceCountFilter#NONE}
 	 * @return the ends by date, each row as in the upcoming events list; empty without ends
 	 */
 	@Transactional(readOnly = true)
-	public List<UpcomingEventResponse> endsWithin30Days() {
+	public List<UpcomingEventResponse> endsWithin30Days(ResourceCountFilter filter) {
 		LocalDate today = LocalDate.now(clock);
-		List<UpcomingEvent> ends = events.findBy(
-				UpcomingEventSpecifications.upcoming(today, today.plusDays(SUMMARY_WINDOW_DAYS))
-					.and(UpcomingEventSpecifications.ofKinds(END_TYPES)),
-				query -> query.sortBy(LIST_ORDER).all());
-		return ends.stream().map(event -> toResponse(event, today)).toList();
+		Specification<UpcomingEvent> ends = UpcomingEventSpecifications
+			.upcoming(today, today.plusDays(SUMMARY_WINDOW_DAYS))
+			.and(UpcomingEventSpecifications.ofKinds(END_TYPES));
+		if (filter.clientId() != null) {
+			ends = ends.and(UpcomingEventSpecifications.ofClient(filter.clientId()));
+		}
+		if (filter.status() != null || filter.clientRoleId() != null || filter.withoutClientRole()) {
+			ends = ends.and(UpcomingEventSpecifications.ofPeople(filter.status(), filter.clientRoleId(),
+					filter.withoutClientRole()));
+		}
+		return events.findBy(ends, query -> query.sortBy(LIST_ORDER).all())
+			.stream()
+			.map(event -> toResponse(event, today))
+			.toList();
 	}
 
 	/**

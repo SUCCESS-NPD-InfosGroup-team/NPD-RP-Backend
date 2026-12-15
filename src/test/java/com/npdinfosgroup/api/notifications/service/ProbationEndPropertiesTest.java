@@ -3,9 +3,6 @@ package com.npdinfosgroup.api.notifications.service;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException;
 
-import java.util.Arrays;
-import java.util.List;
-
 import jakarta.validation.Validation;
 import jakarta.validation.Validator;
 import jakarta.validation.ValidatorFactory;
@@ -22,8 +19,6 @@ class ProbationEndPropertiesTest {
 
 	private static final Validator VALIDATOR = FACTORY.getValidator();
 
-	private static final List<String> OPERATIONS = List.of("operaciones.npd@infosgroup.com");
-
 	private static final String FORM = "formato-evaluacion-periodo-prueba.pdf";
 
 	@AfterAll
@@ -34,42 +29,25 @@ class ProbationEndPropertiesTest {
 	/** The defaults are valid, and the form shipped with the application exists. */
 	@Test
 	void acceptsTheDefaults() {
-		assertThat(VALIDATOR.validate(new ProbationEndProperties(OPERATIONS, 15, 7, FORM))).isEmpty();
-	}
-
-	/** Blank addresses are dropped and the others stripped; without the list it is empty, never null. */
-	@Test
-	void cleansTheAddresses() {
-		assertThat(new ProbationEndProperties(Arrays.asList("", " ops@infosgroup.com ", null), 15, 7, FORM).operations())
-			.containsExactly("ops@infosgroup.com");
-		assertThat(new ProbationEndProperties(null, 15, 7, FORM).operations()).isEmpty();
-	}
-
-	/** Operations is the only recipient, so it is required; a mistyped address stops the startup. */
-	@Test
-	void requiresValidOperationsAddresses() {
-		assertThat(VALIDATOR.validate(new ProbationEndProperties(List.of(), 15, 7, FORM)))
-			.extracting(violation -> violation.getPropertyPath().toString())
-			.containsExactly("operations");
-		assertThat(VALIDATOR.validate(new ProbationEndProperties(List.of("operaciones"), 15, 7, FORM))).isNotEmpty();
+		assertThat(VALIDATOR.validate(new ProbationEndProperties(7, FORM))).isEmpty();
 	}
 
 	/** Both thresholds must be positive. */
 	@Test
 	void requiresPositiveThresholds() {
-		assertThat(VALIDATOR.validate(new ProbationEndProperties(OPERATIONS, 0, 0, FORM)))
+		assertThat(VALIDATOR.validate(new ProbationEndProperties(0, FORM)))
 			.extracting(violation -> violation.getPropertyPath().toString())
-			.containsExactlyInAnyOrder("firstNoticeDays", "resendEveryDays");
+			.containsExactly("resendEveryDays");
 	}
 
 	/** A form that is not a file under mail/attachments/ stops the startup; a blank one is refused too. */
 	@Test
 	void rejectsAMissingForm() {
-		assertThatIllegalArgumentException().isThrownBy(() -> new ProbationEndProperties(OPERATIONS, 15, 7, "no-existe.pdf"))
+		assertThatIllegalArgumentException().isThrownBy(() -> new ProbationEndProperties(7, "no-existe.pdf"))
 			.withMessageContaining("no-existe.pdf");
 		assertThatIllegalArgumentException()
-			.isThrownBy(() -> new ProbationEndProperties(OPERATIONS, 15, 7, "../application.properties"));
-		assertThat(VALIDATOR.validate(new ProbationEndProperties(OPERATIONS, 15, 7, " "))).isNotEmpty();
+			.isThrownBy(() -> new ProbationEndProperties(7, "../application.properties"));
+		assertThat(VALIDATOR.validate(new ProbationEndProperties(7, " "))).isNotEmpty();
 	}
 
 	/** The history link of a collaborator, absent without a frontend URL. */

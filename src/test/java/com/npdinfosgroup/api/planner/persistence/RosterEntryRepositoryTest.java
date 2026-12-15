@@ -95,17 +95,29 @@ class RosterEntryRepositoryTest {
 	 */
 	@Test
 	void countsTheCollaboratorsOfEachClient() {
-		assertThat(ofThisTest(roster.countByClient(TERMINATED)))
+		assertThat(ofThisTest(roster.countByClient(TERMINATED, null, null, null, false)))
 			.extracting(ClientHeadcount::clientId, ClientHeadcount::clientName, ClientHeadcount::internal,
 					ClientHeadcount::resources)
 			.containsExactly(tuple(acmeId, "GT ACME", false, 4L), tuple(betaId, "GT BETA", false, 2L),
 					tuple(npdId, "GT NPD", true, 2L));
 	}
 
+	/** SCRUM-262: with a client or a status, only the people that match are counted. */
+	@Test
+	void countsOnlyThePeopleThatMatchTheFilters() {
+		assertThat(ofThisTest(roster.countByClient(TERMINATED, acmeId, null, null, false)))
+			.extracting(ClientHeadcount::clientId, ClientHeadcount::resources)
+			.containsExactly(tuple(acmeId, 4L));
+		assertThat(ofThisTest(roster.countByClient(TERMINATED, null, "LICENCIA", null, false)))
+			.extracting(ClientHeadcount::clientId, ClientHeadcount::resources)
+			.containsExactly(tuple(acmeId, 1L));
+		assertThat(roster.countCurrent(TERMINATED, acmeId, null, null, false)).isEqualTo(4);
+	}
+
 	/** CA-03: each count equals the rows Recursos lists when filtered by that client, without Baja. */
 	@Test
 	void matchesTheRosterFilteredByClient() {
-		for (ClientHeadcount row : ofThisTest(roster.countByClient(TERMINATED))) {
+		for (ClientHeadcount row : ofThisTest(roster.countByClient(TERMINATED, null, null, null, false))) {
 			long listed = roster.count(RosterEntrySpecifications.equalTo("clientId", row.clientId())
 				.and(RosterEntrySpecifications.in("statusCode", List.of("ACTIVO", "LICENCIA"))));
 			assertThat(row.resources()).as(row.clientName()).isEqualTo(listed);

@@ -28,10 +28,10 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.test.web.servlet.client.RestTestClient;
 
 /**
- * The Tablero summary through the API (SCRUM-256), end to end: the JSON the frontend reads and who can
- * read it. The counting rules are tested in {@code RosterEntryRepositoryTest},
- * {@code CurrentResourceCountTest}, {@code CompositionCountTest}, {@code UpcomingEventSpecificationsTest}
- * and {@code DashboardServiceTest}.
+ * The Tablero summary through the API (SCRUM-256, SCRUM-110), end to end: the JSON the frontend reads and
+ * who can read it. The counting rules are tested in {@code RosterEntryRepositoryTest},
+ * {@code CurrentResourceCountTest}, {@code CompositionCountTest}, {@code GenderCountTest},
+ * {@code UpcomingEventSpecificationsTest} and {@code DashboardServiceTest}.
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @AutoConfigureRestTestClient
@@ -138,6 +138,31 @@ class DashboardControllerTest {
 	}
 
 	/**
+	 * SCRUM-110: an active woman and a man on Baja. The gender chart has the catalog genders and «No
+	 * especificado» in order, counts the woman and not the Baja, and adds up to «Recursos activos».
+	 */
+	@Test
+	void summarisesTheGenderChart() {
+		DashboardSummaryResponse before = read();
+		long positionId = insert("INSERT INTO job_position (name) VALUES ('DC Analista') RETURNING id");
+		insertEmployee("DC-1", positionId, null, "ACTIVO");
+		insertEmployee("DC-2", positionId, null, "BAJA");
+		jdbc.sql("UPDATE employee SET gender_id = (SELECT id FROM gender WHERE code = 'M') WHERE code = 'DC-2'")
+			.update();
+
+		summary(ADMIN).expectStatus()
+			.isOk()
+			.expectBody()
+			.jsonPath("$.genders[*].code").isEqualTo(List.of("F", "M", "NO_ESPECIFICADO"))
+			.jsonPath("$.genders[*].label").isEqualTo(List.of("Femenino", "Masculino", "No especificado"));
+		DashboardSummaryResponse after = read();
+		assertThat(countOf(after.genders(), "F")).isEqualTo(countOf(before.genders(), "F") + 1);
+		assertThat(countOf(after.genders(), "M")).isEqualTo(countOf(before.genders(), "M"));
+		assertThat(after.genders().stream().mapToLong(CategoryResources::resources).sum())
+			.isEqualTo(after.indicators().activeResources());
+	}
+
+	/**
 	 * SCRUM-260: an active person and a person on Baja, both hired 80 days ago and on probation, so their
 	 * probation ends in 10 days. Only the active one is a row, with the fields of «Arribos próximos»; no
 	 * row is a vacation start or a pending confirmation, and the card is the number of rows.
@@ -174,6 +199,68 @@ class DashboardControllerTest {
 		assertThat(summary.indicators().dueIn30Days()).isEqualTo(summary.upcomingEnds().size());
 	}
 
+	/**
+	 * SCRUM-262: two clients with a tester each, plus one more person on Licencia with that role in ACME.
+	 * Filtered by ACME every figure shrinks to its people and its one project (CA-01); the tester bar
+	 * filtered by ACME equals the total of Recursos with the drill-down parameters (CA-03).
+	 */
+	@Test
+	void summarisesOnlyThePeopleThatMatchTheFilters() {
+		long positionId = insert("INSERT INTO job_position (name) VALUES ('DC Analista') RETURNING id");
+		long acme = insert("INSERT INTO client (name) VALUES ('DC ACME') RETURNING id");
+		long beta = insert("INSERT INTO client (name) VALUES ('DC BETA') RETURNING id");
+		long portal = insert("INSERT INTO project (client_id, name) VALUES (" + acme + ", 'DC Portal') RETURNING id");
+		long app = insert("INSERT INTO project (client_id, name) VALUES (" + beta + ", 'DC App') RETURNING id");
+		long tester = insert("INSERT INTO client_role (name) VALUES ('DC Tester') RETURNING id");
+		insertEmployee("DC-1", positionId, portal, "ACTIVO");
+		insertEmployee("DC-2", positionId, portal, "LICENCIA");
+		insertEmployee("DC-3", positionId, portal, "ACTIVO");
+		insertEmployee("DC-4", positionId, app, "ACTIVO");
+		jdbc.sql("UPDATE employee SET client_role_id = :role WHERE code IN ('DC-1', 'DC-2', 'DC-4')")
+			.param("role", tester)
+			.update();
+
+		summary(ADMIN, "?clientId=" + acme).expectStatus()
+			.isOk()
+			.expectBody()
+			.jsonPath("$.clients[*].name").isEqualTo(List.of("DC ACME"))
+			.jsonPath("$.indicators.activeResources").isEqualTo(3)
+			.jsonPath("$.indicators.activeProjects").isEqualTo(1)
+			.jsonPath("$.indicators.withoutClientRole").isEqualTo(1)
+			.jsonPath("$.roles[*].resources").isEqualTo(List.of(2))
+			.jsonPath("$.statuses[*].code").isEqualTo(List.of("ACTIVO", "LICENCIA", "BAJA"))
+			.jsonPath("$.statuses[*].resources").isEqualTo(List.of(2, 1, 0));
+		summary(ADMIN, "?clientId=" + acme + "&status=licencia").expectStatus()
+			.isOk()
+			.expectBody()
+			.jsonPath("$.indicators.activeResources").isEqualTo(1);
+		client.get()
+			.uri("/api/v1/planner/resources?clientId=" + acme + "&clientRoleId=" + tester
+					+ "&status=ACTIVO&status=LICENCIA")
+			.header(AUTHORIZATION, "Bearer " + ADMIN)
+			.exchange()
+			.expectStatus()
+			.isOk()
+			.expectBody()
+			.jsonPath("$.page.totalElements").isEqualTo(2);
+	}
+
+	/** Decision 3: an unknown status, or a role with «No especificado», is a 400 with its field. */
+	@Test
+	void rejectsTheInvalidFilters() {
+		summary(ADMIN, "?status=PAUSA").expectStatus()
+			.isBadRequest()
+			.expectBody()
+			.jsonPath("$.code").isEqualTo("VALIDATION_FAILED")
+			.jsonPath("$.errors[0].field").isEqualTo("status")
+			.jsonPath("$.errors[0].message").isEqualTo("Selecciona uno de los estados: Activo, Licencia o Baja.");
+		summary(ADMIN, "?clientRoleId=1&withoutClientRole=true").expectStatus()
+			.isBadRequest()
+			.expectBody()
+			.jsonPath("$.errors[0].field").isEqualTo("withoutClientRole")
+			.jsonPath("$.errors[0].message").isEqualTo("Elige un rol o «No especificado», no ambos.");
+	}
+
 	/** CA-08: every other role gets 403. */
 	@ParameterizedTest
 	@ValueSource(strings = { "npd-leader", "customer-success", "guest" })
@@ -198,7 +285,11 @@ class DashboardControllerTest {
 	}
 
 	private RestTestClient.ResponseSpec summary(String token) {
-		return client.get().uri(SUMMARY).header(AUTHORIZATION, "Bearer " + token).exchange();
+		return summary(token, "");
+	}
+
+	private RestTestClient.ResponseSpec summary(String token, String query) {
+		return client.get().uri(SUMMARY + query).header(AUTHORIZATION, "Bearer " + token).exchange();
 	}
 
 	private long insert(String sql) {
