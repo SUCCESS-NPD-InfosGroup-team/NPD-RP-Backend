@@ -1,8 +1,12 @@
 package com.npdinfosgroup.api.notifications.web;
 
+import com.npdinfosgroup.api.notifications.dto.request.UpdateNoticeSettingCommand;
+import com.npdinfosgroup.api.notifications.dto.request.UpdateNoticeSettingRequest;
 import com.npdinfosgroup.api.notifications.dto.response.NoticeSettingResponse;
 import com.npdinfosgroup.api.notifications.dto.response.NoticeSettingsResponse;
+import com.npdinfosgroup.api.notifications.service.NoticeSettingsEditService;
 import com.npdinfosgroup.api.notifications.service.NoticeSettingsQueryService;
+import com.npdinfosgroup.api.shared.security.CurrentUser;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.media.Content;
@@ -13,6 +17,8 @@ import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -29,13 +35,22 @@ class NoticeSettingController {
 
 	private final NoticeSettingsQueryService queries;
 
+	private final NoticeSettingsEditService editService;
+
+	private final CurrentUser currentUser;
+
 	/**
 	 * Creates the controller.
 	 *
 	 * @param queries reads the settings
+	 * @param editService saves them
+	 * @param currentUser who makes the request, for the audit log
 	 */
-	NoticeSettingController(NoticeSettingsQueryService queries) {
+	NoticeSettingController(NoticeSettingsQueryService queries, NoticeSettingsEditService editService,
+			CurrentUser currentUser) {
 		this.queries = queries;
+		this.editService = editService;
+		this.currentUser = currentUser;
 	}
 
 	/**
@@ -83,6 +98,44 @@ class NoticeSettingController {
 	ResponseEntity<NoticeSettingResponse> detail(@Parameter(description = "Aviso: `client-contract-end`, "
 			+ "`probation-end` o `assignment-end`", example = "client-contract-end") @PathVariable String type) {
 		return ResponseEntity.ok(queries.detail(type));
+	}
+
+	/**
+	 * Saves the send days and the exclusion list of a notice.
+	 *
+	 * @param type the notice, for example {@code client-contract-end}
+	 * @param request the new days and the excluded users
+	 * @return 200 with the notice as saved
+	 */
+	@PutMapping(path = "/{type}", version = "v1")
+	@Operation(summary = "Guardar un aviso", description = """
+			Guarda los días de envío y la lista de exclusión de un aviso. El siguiente envío diario ya los \
+			usa, sin un nuevo despliegue. El cambio queda en la auditoría: quién, cuándo, valor anterior y \
+			nuevo de `sendDays` y de los excluidos.
+
+			- `sendDays`: tantos días como avisos tiene (2 en `client-contract-end`, 1 en `probation-end`, \
+			3 en `assignment-end`), cada uno un entero de 1 a 365 (de 1 a 89 en `probation-end`) y menor que \
+			el anterior.
+			- `excludedUserIds` reemplaza la lista. Un excluido nuevo debe estar en `recipients`; uno ya \
+			excluido puede seguir aunque ya no tenga el rol.
+			- Un aviso ya enviado para una fecha no se envía de nuevo porque cambien sus días.""")
+	@ApiResponse(responseCode = "200", description = "El aviso guardado")
+	@ApiResponse(responseCode = "400", description = """
+			Uno o más campos inválidos (`VALIDATION_FAILED`, detalle en `errors`): `sendDays` \
+			`INVALID_FORMAT` (cantidad de días), `sendDays[i]` `OUT_OF_RANGE` o `NOT_DESCENDING`, \
+			`excludedUserIds` `UNKNOWN_ID` (con `userId`)""",
+			content = @Content(mediaType = PROBLEM_JSON, schema = @Schema(implementation = ProblemDetail.class)))
+	@ApiResponse(responseCode = "401", description = "Sin token o token inválido (`UNAUTHORIZED`)",
+			content = @Content(mediaType = PROBLEM_JSON, schema = @Schema(implementation = ProblemDetail.class)))
+	@ApiResponse(responseCode = "403", description = "El rol no es Operations administrator (`FORBIDDEN`)",
+			content = @Content(mediaType = PROBLEM_JSON, schema = @Schema(implementation = ProblemDetail.class)))
+	@ApiResponse(responseCode = "404", description = "`type` no es uno de los tres avisos (`NOT_FOUND`)",
+			content = @Content(mediaType = PROBLEM_JSON, schema = @Schema(implementation = ProblemDetail.class)))
+	ResponseEntity<NoticeSettingResponse> update(@Parameter(description = "Aviso: `client-contract-end`, "
+			+ "`probation-end` o `assignment-end`", example = "client-contract-end") @PathVariable String type,
+			@RequestBody UpdateNoticeSettingRequest request) {
+		return ResponseEntity
+			.ok(editService.update(new UpdateNoticeSettingCommand(type, request, currentUser.username())));
 	}
 
 }
