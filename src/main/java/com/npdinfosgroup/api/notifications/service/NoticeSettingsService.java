@@ -1,9 +1,13 @@
 package com.npdinfosgroup.api.notifications.service;
 
 import java.util.List;
+import java.util.Set;
+import java.util.stream.Collectors;
 
+import com.npdinfosgroup.api.notifications.persistence.entity.NoticeExclusion;
 import com.npdinfosgroup.api.notifications.persistence.entity.NoticeSetting;
 import com.npdinfosgroup.api.notifications.persistence.entity.NoticeType;
+import com.npdinfosgroup.api.notifications.persistence.repository.NoticeExclusionRepository;
 import com.npdinfosgroup.api.notifications.persistence.repository.NoticeSettingRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -18,13 +22,17 @@ public class NoticeSettingsService {
 
 	private final NoticeSettingRepository settings;
 
+	private final NoticeExclusionRepository exclusions;
+
 	/**
 	 * Creates the service.
 	 *
 	 * @param settings the rows of {@code notice_setting}
+	 * @param exclusions the rows of {@code notice_exclusion}
 	 */
-	NoticeSettingsService(NoticeSettingRepository settings) {
+	NoticeSettingsService(NoticeSettingRepository settings, NoticeExclusionRepository exclusions) {
 		this.settings = settings;
+		this.exclusions = exclusions;
 	}
 
 	/**
@@ -38,6 +46,17 @@ public class NoticeSettingsService {
 	@Transactional(readOnly = true)
 	public List<Integer> sendDays(NoticeType type) {
 		return List.copyOf(setting(type).getSendDays());
+	}
+
+	/**
+	 * The users left out of a notice, whatever their role (design Decision 3).
+	 *
+	 * @param type the notice type
+	 * @return the ids of the excluded users; empty if nobody is excluded
+	 */
+	@Transactional(readOnly = true)
+	public Set<Long> excludedUserIds(NoticeType type) {
+		return exclusions.findByType(type).stream().map(NoticeExclusion::getAppUserId).collect(Collectors.toSet());
 	}
 
 	private NoticeSetting setting(NoticeType type) {

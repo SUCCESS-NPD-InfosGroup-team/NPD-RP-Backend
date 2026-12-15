@@ -6,6 +6,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.stream.Collectors;
 
+import com.npdinfosgroup.api.access.dto.response.ActiveUser;
 import com.npdinfosgroup.api.access.dto.response.UserEmployeeResponse;
 import com.npdinfosgroup.api.access.dto.response.UserResponse;
 import com.npdinfosgroup.api.access.persistence.entity.AppUser;
@@ -75,18 +76,18 @@ public class UserQueryService {
 	}
 
 	/**
-	 * The e-mail addresses of the ACTIVE users with a role, for the e-mail notices
-	 * ({@code docs/specs/SCRUM-313/design.md} Decision 1). A PENDING user, who never entered the platform,
-	 * is left out. Read on every call, so a role change counts on the next notice.
+	 * The ACTIVE users with a role, for the e-mail notices ({@code docs/specs/SCRUM-313/design.md} Decision 1)
+	 * and their exclusion lists ({@code docs/specs/SCRUM-59/design.md} Decision 3). A PENDING user, who never
+	 * entered the platform, is left out. Read on every call, so a role change counts on the next notice.
 	 *
 	 * @param role the role
-	 * @return the addresses, in alphabetical order; empty if no ACTIVE user has the role
+	 * @return the users, by e-mail in alphabetical order; empty if no ACTIVE user has the role
 	 */
 	@Transactional(readOnly = true)
-	public List<String> activeEmailsWithRole(Role role) {
+	public List<ActiveUser> activeUsersWithRole(Role role) {
 		return users.findByRoleAndStateOrderByEmailAsc(role.realmName(), AppUserState.ACTIVE)
 			.stream()
-			.map(AppUser::getEmail)
+			.map(user -> new ActiveUser(user.getId(), user.getFullName(), user.getEmail(), user.getRole()))
 			.toList();
 	}
 
